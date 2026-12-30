@@ -137,7 +137,7 @@
             </button>
           </div>
           <p class="text-[10px] sm:text-[11px] font-medium text-cocoaSoft truncate">
-            手動紀錄每日真實步數 · V2.4
+            手動紀錄每日真實步數 · V2.42
           </p>
         </div>
       </div>
@@ -151,6 +151,9 @@
           <span>🔥</span>
           <span id="header-streak">0</span>
         </div>
+        <button id="btn-force-update" type="button" aria-label="強制重抓最新版" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-[#E7DAC9] flex items-center justify-center text-sm hover:bg-creamDark transition" title="強制重抓最新版（不刪除存檔）">
+          <span>🔄</span>
+        </button>
         <button id="bgm-toggle" type="button" aria-label="切換背景音樂" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-[#E7DAC9] flex items-center justify-center text-sm hover:bg-creamDark transition" title="切換背景音樂">
           <span id="bgm-icon">🔇</span>
         </button>
@@ -462,7 +465,7 @@
       <div class="bg-gradient-to-br from-[#FFF9EB] via-white to-[#F3F8F1] rounded-3xl p-4 sm:p-5 shadow-card border-2 border-sage/40 space-y-3">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <h3 class="text-sm sm:text-base font-black text-cocoa">🤝 雙人共同目標：Co-op 散步步道</h3>
+            <h3 class="text-sm sm:text-base font-black text-cocoa">🤝 雙人共同目標：雙人合作步道</h3>
             <p class="text-xs text-cocoaSoft mt-0.5">兩人本週合力走滿 <strong>100,000 步</strong>，一起領取合作橡果大禮！</p>
           </div>
           <span id="coop-goal-badge" class="text-[11px] font-extrabold bg-sageLight text-sageDark px-2.5 py-1 rounded-full shrink-0">0%</span>
@@ -642,6 +645,17 @@
             ⬆ 匯入存檔備份
           </label>
         </div>
+        <div class="flex gap-2 flex-wrap pt-2 border-t border-[#F0E6D8]">
+          <button id="btn-cloud-backup" type="button" class="text-xs font-extrabold bg-sageLight hover:brightness-95 border border-sage/50 text-sageDark px-3.5 py-2 rounded-xl transition">
+            ☁️ 備份完整存檔到雲端
+          </button>
+          <button id="btn-cloud-restore" type="button" class="text-xs font-extrabold bg-white hover:bg-creamDark border border-[#E4D5C3] text-cocoa px-3.5 py-2 rounded-xl transition">
+            ☁️ 從雲端還原存檔
+          </button>
+          <button id="btn-force-update-card" type="button" class="text-xs font-extrabold bg-honey/30 hover:bg-honey/50 border border-honey/60 text-cocoa px-3.5 py-2 rounded-xl transition">
+            🔄 強制重抓最新版
+          </button>
+        </div>
       </div>
 
       <!-- 7-Day Bar Chart -->
@@ -744,7 +758,7 @@
 
 
   <script>
-    const APP_VERSION = 'V2.4';
+    const APP_VERSION = 'V2.42';
     window.__DEFAULT_HERO_BG__ = (document.getElementById('hero-bg-img') || {}).src || '';
     const ROOT_STORE_KEY = 'puppy_step_village_v3';
     const SKIN_IMGS = {
@@ -1267,8 +1281,8 @@
       { id: 'c_cheer1', cat: 'fun', rarity: 'common', icon: '💌', title: '第一次汪汪打氣', desc: '在 PK 頁送出 1 次打氣貼紙給夥伴', target: 1, reward: 60, metric: 'cheerSentCount' },
       { id: 'c_cheer10', cat: 'fun', rarity: 'rare', icon: '📣', title: '最甜啦啦隊隊長', desc: '累計送出 10 次汪汪打氣貼紙', target: 10, reward: 220, metric: 'cheerSentCount' },
       { id: 'c_cheer30', cat: 'fun', rarity: 'epic', icon: '💖', title: '超級貼心小棉襖', desc: '累計送出 30 次汪汪打氣貼紙', target: 30, reward: 500, metric: 'cheerSentCount' },
-      { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人 Co-op 週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
-      { id: 'c_coop4', cat: 'fun', rarity: 'legend', icon: '💞', title: '一個月的雙人約定', desc: '累計領取 4 次雙人 Co-op 週目標獎勵', target: 4, reward: 750, metric: 'coopClaimCount' },
+      { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人合作週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
+      { id: 'c_coop4', cat: 'fun', rarity: 'legend', icon: '💞', title: '一個月的雙人約定', desc: '累計領取 4 次雙人合作週目標獎勵', target: 4, reward: 750, metric: 'coopClaimCount' },
       { id: 'wt_1', cat: 'total', rarity: 'legend', icon: '📮', title: '第一張環球明信片', desc: '走完任一環遊世界長征區並解鎖明信片', target: 1, reward: 600, metric: 'wtPostcardCount' },
       { id: 'wt_4', cat: 'total', rarity: 'mythic', icon: '✈️', title: '環遊世界一圈達成', desc: '解鎖全部 4 張環遊世界水彩明信片', target: 4, reward: 2000, metric: 'wtPostcardCount' }
     ];
@@ -3412,7 +3426,91 @@
         showToast('🎯', '已更新每日步數目標', `${state.dailyGoal.toLocaleString()} 步 / 天`);
       });
 
-      document.getElementById('btn-export-backup').addEventListener('click', exportProfileBackup);
+      async function forceReloadLatest() {
+      const ok = confirm('要強制重新抓取最新版本嗎？\n（會清除瀏覽器頁面快取並重新整理，你的步數、橡果與狗狗存檔都會完整保留！）');
+      if (!ok) return;
+      try {
+        if (typeof caches !== 'undefined' && caches.keys) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+          const regs = await navigator.serviceWorker.getRegistrations();
+          await Promise.all(regs.map(r => r.unregister()));
+        }
+      } catch (e) {}
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('v', String(Date.now()));
+        window.location.replace(u.toString());
+      } catch (e) {
+        if (typeof window !== 'undefined' && window.location && window.location.reload) {
+          window.location.reload();
+        }
+      }
+    }
+
+    async function cloudBackupFullProfile() {
+      const room = (pkRoomId || '').trim();
+      if (!room) { showToast('⚠️', '尚未設定情侶同步房間'); return; }
+      try {
+        const pid = rootStore.activeProfileId;
+        const payload = {
+          playerId: pid,
+          appVersion: APP_VERSION,
+          updatedAt: Date.now(),
+          fullStateJson: JSON.stringify(state)
+        };
+        const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/rooms/${encodeURIComponent(room)}/backups/${encodeURIComponent(pid)}`;
+        const res = await fetch(url, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fields: toFirestoreFields(payload) })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        showToast('☁️', '完整存檔已備份到雲端！', `${state.name || pid} · 換手機也能還原`);
+      } catch (e) {
+        showToast('⚠️', '雲端備份失敗，請稍後再試', String(e.message || e));
+      }
+    }
+
+    async function cloudRestoreFullProfile() {
+      const room = (pkRoomId || '').trim();
+      if (!room) { showToast('⚠️', '尚未設定情侶同步房間'); return; }
+      try {
+        const pid = rootStore.activeProfileId;
+        const url = `https://firestore.googleapis.com/v1/projects/${FIREBASE_PROJECT_ID}/databases/(default)/documents/rooms/${encodeURIComponent(room)}/backups/${encodeURIComponent(pid)}`;
+        const res = await fetch(url);
+        if (res.status === 404) { showToast('ℹ️', '雲端尚無這個角色的完整備份', '請先點「備份完整存檔到雲端」'); return; }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const doc = await res.json();
+        const rawJson = doc && doc.fields && doc.fields.fullStateJson && doc.fields.fullStateJson.stringValue;
+        const tsRaw = doc && doc.fields && doc.fields.updatedAt && Number(doc.fields.updatedAt.integerValue || 0);
+        if (!rawJson) { showToast('⚠️', '雲端備份內容為空'); return; }
+        const parsed = JSON.parse(rawJson);
+        const dtLabel = tsRaw ? new Date(tsRaw).toLocaleString('zh-TW') : '未知時間';
+        const dogCnt = Array.isArray(parsed.ownedItems) ? parsed.ownedItems.length : 0;
+        if (!confirm(`確定要從雲端還原「${state.name || pid}」的存檔嗎？\n備份時間：${dtLabel}\n已購買項目數：${dogCnt}\n（會覆蓋目前本機的此角色紀錄）`)) return;
+        rootStore.profiles[pid] = parsed;
+        ensureProfileV4(rootStore.profiles[pid], pid);
+        state = rootStore.profiles[pid];
+        saveRootStore();
+        renderAll();
+        showToast('✅', '已從雲端還原完整存檔！', dtLabel);
+      } catch (e) {
+        showToast('⚠️', '雲端還原失敗', String(e.message || e));
+      }
+    }
+
+    document.getElementById('btn-export-backup').addEventListener('click', exportProfileBackup);
+    const btnForceHdr = document.getElementById('btn-force-update');
+    if (btnForceHdr) btnForceHdr.addEventListener('click', forceReloadLatest);
+    const btnForceCard = document.getElementById('btn-force-update-card');
+    if (btnForceCard) btnForceCard.addEventListener('click', forceReloadLatest);
+    const btnCloudBak = document.getElementById('btn-cloud-backup');
+    if (btnCloudBak) btnCloudBak.addEventListener('click', cloudBackupFullProfile);
+    const btnCloudRes = document.getElementById('btn-cloud-restore');
+    if (btnCloudRes) btnCloudRes.addEventListener('click', cloudRestoreFullProfile);
       document.getElementById('input-import-backup').addEventListener('change', e => {
         const file = e.target.files?.[0]; if (file) importProfileBackup(file); e.target.value = '';
       });
