@@ -137,7 +137,7 @@
             </button>
           </div>
           <p class="text-[10px] sm:text-[11px] font-medium text-cocoaSoft truncate">
-            手動紀錄每日真實步數 · V2.41
+            手動紀錄每日真實步數 · V2.4
           </p>
         </div>
       </div>
@@ -462,7 +462,7 @@
       <div class="bg-gradient-to-br from-[#FFF9EB] via-white to-[#F3F8F1] rounded-3xl p-4 sm:p-5 shadow-card border-2 border-sage/40 space-y-3">
         <div class="flex items-start justify-between gap-2 flex-wrap">
           <div>
-            <h3 class="text-sm sm:text-base font-black text-cocoa">🤝 雙人共同目標：雙人合作步道</h3>
+            <h3 class="text-sm sm:text-base font-black text-cocoa">🤝 雙人共同目標：Co-op 散步步道</h3>
             <p class="text-xs text-cocoaSoft mt-0.5">兩人本週合力走滿 <strong>100,000 步</strong>，一起領取合作橡果大禮！</p>
           </div>
           <span id="coop-goal-badge" class="text-[11px] font-extrabold bg-sageLight text-sageDark px-2.5 py-1 rounded-full shrink-0">0%</span>
@@ -744,7 +744,7 @@
 
 
   <script>
-    const APP_VERSION = 'V2.41';
+    const APP_VERSION = 'V2.4';
     window.__DEFAULT_HERO_BG__ = (document.getElementById('hero-bg-img') || {}).src || '';
     const ROOT_STORE_KEY = 'puppy_step_village_v3';
     const SKIN_IMGS = {
@@ -1267,8 +1267,8 @@
       { id: 'c_cheer1', cat: 'fun', rarity: 'common', icon: '💌', title: '第一次汪汪打氣', desc: '在 PK 頁送出 1 次打氣貼紙給夥伴', target: 1, reward: 60, metric: 'cheerSentCount' },
       { id: 'c_cheer10', cat: 'fun', rarity: 'rare', icon: '📣', title: '最甜啦啦隊隊長', desc: '累計送出 10 次汪汪打氣貼紙', target: 10, reward: 220, metric: 'cheerSentCount' },
       { id: 'c_cheer30', cat: 'fun', rarity: 'epic', icon: '💖', title: '超級貼心小棉襖', desc: '累計送出 30 次汪汪打氣貼紙', target: 30, reward: 500, metric: 'cheerSentCount' },
-      { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人合作週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
-      { id: 'c_coop4', cat: 'fun', rarity: 'legend', icon: '💞', title: '一個月的雙人約定', desc: '累計領取 4 次雙人合作週目標獎勵', target: 4, reward: 750, metric: 'coopClaimCount' },
+      { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人 Co-op 週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
+      { id: 'c_coop4', cat: 'fun', rarity: 'legend', icon: '💞', title: '一個月的雙人約定', desc: '累計領取 4 次雙人 Co-op 週目標獎勵', target: 4, reward: 750, metric: 'coopClaimCount' },
       { id: 'wt_1', cat: 'total', rarity: 'legend', icon: '📮', title: '第一張環球明信片', desc: '走完任一環遊世界長征區並解鎖明信片', target: 1, reward: 600, metric: 'wtPostcardCount' },
       { id: 'wt_4', cat: 'total', rarity: 'mythic', icon: '✈️', title: '環遊世界一圈達成', desc: '解鎖全部 4 張環遊世界水彩明信片', target: 4, reward: 2000, metric: 'wtPostcardCount' }
     ];
