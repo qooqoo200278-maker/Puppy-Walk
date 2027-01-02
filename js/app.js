@@ -318,14 +318,16 @@ function setStepsForDate(dateStr, newTotal, mode = 'set') {
     addDogIntimacySteps(getActiveSkinId(), deltaSteps);
   }
 
-  const mult = typeof getStepCoinMultiplier === 'function' ? getStepCoinMultiplier(dateStr) : 1;
+  const bonus = typeof getStepBonusInfo === 'function'
+    ? getStepBonusInfo(dateStr)
+    : { multiplier: 1, type: 'normal', holidayName: '', shortTag: '' };
   const metrics = computeMetrics();
-  const earned = checkCoinRewards(metrics.totalSteps, mult);
+  const earned = checkCoinRewards(metrics.totalSteps, bonus.multiplier);
   playTone(earned > 0 ? 'coin' : 'step');
   triggerWalkAnim();
 
   const labelDate = dateStr === today ? '今日' : dateStr;
-  const multNote = mult > 1 ? '（週末 2 倍！）' : '';
+  const multNote = bonus.multiplier > 1 ? `（${bonus.shortTag}！）` : '';
   if (clamped >= state.dailyGoal && !prevGoalMet) {
     celebrateConfetti(true);
     showToast('🎉', `${labelDate} 目標達成！${earned > 0 ? ` +${earned} 🌰${multNote}` : ''}`, `${clamped.toLocaleString()} 步`);
@@ -450,13 +452,18 @@ function renderHome() {
   const dateInput = document.getElementById('entry-date-input');
   dateInput.max = today; dateInput.value = selectedEntryDate;
 
-  // Weekend 2x Step-to-Acorn Rate Indicator
+  // Weekend 3x & Taiwan National Holiday 8x Step-to-Acorn Rate Indicator
   const rateBadge = document.getElementById('step-rate-badge');
   if (rateBadge) {
-    const isWknd = typeof isWeekendDate === 'function' && isWeekendDate(selectedEntryDate);
-    if (isWknd) {
+    const bonus = typeof getStepBonusInfo === 'function'
+      ? getStepBonusInfo(selectedEntryDate)
+      : { multiplier: 1, type: 'normal', holidayName: '', shortTag: '' };
+    if (bonus.type === 'holiday') {
+      rateBadge.className = 'text-[11px] font-black bg-peachLight border border-berry/40 text-berry px-2.5 py-1 rounded-full shadow-sm';
+      rateBadge.textContent = `🎊 ${bonus.holidayName} ${bonus.multiplier} 倍：100 步 = +${bonus.multiplier} 🌰`;
+    } else if (bonus.type === 'weekend') {
       rateBadge.className = 'text-[11px] font-black bg-goldLight border border-gold text-[#9E5B08] px-2.5 py-1 rounded-full shadow-sm';
-      rateBadge.textContent = '🔥 週末 2 倍：100 步 = +2 🌰';
+      rateBadge.textContent = `🔥 週末 ${bonus.multiplier} 倍：100 步 = +${bonus.multiplier} 🌰`;
     } else {
       rateBadge.className = 'text-[11px] font-bold bg-sageLight text-sageDark px-2.5 py-1 rounded-full';
       rateBadge.textContent = '每 100 步 = +1 🌰';
@@ -1293,6 +1300,7 @@ function bindEvents() {
   document.getElementById('entry-date-input').addEventListener('change', e => {
     if (e.target.value) {
       selectedEntryDate = e.target.value;
+      if (typeof loadTaiwanHolidaysForYear === 'function') loadTaiwanHolidaysForYear(selectedEntryDate.slice(0, 4));
       renderHome();
     }
   });
@@ -1500,5 +1508,6 @@ try { if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShie
 try { if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield(); } catch (e) { console.error('[PuppyWalk] checkAutoStreakShield error:', e); }
 try { renderAll(); } catch (e) { console.error('[PuppyWalk] renderAll error:', e); }
 try { check2027CommemorativeBadge(); } catch (e) { console.error('[PuppyWalk] check2027CommemorativeBadge error:', e); }
-try { if (typeof checkWeekendLoginNotice === 'function') checkWeekendLoginNotice(); } catch (e) { console.error('[PuppyWalk] checkWeekendLoginNotice error:', e); }
+try { if (typeof checkBonusDayLoginNotice === 'function') checkBonusDayLoginNotice(); } catch (e) { console.error('[PuppyWalk] checkBonusDayLoginNotice error:', e); }
+try { if (typeof loadTaiwanHolidaysForYear === 'function') loadTaiwanHolidaysForYear(new Date().getFullYear()); } catch (e) { console.error('[PuppyWalk] loadTaiwanHolidaysForYear error:', e); }
 setInterval(checkDailyReminder, 60000);

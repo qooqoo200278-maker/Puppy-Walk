@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.50';
+const APP_VERSION = 'V2.51';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;
@@ -177,9 +177,23 @@ const CHEER_SEND_REWARD_ACORNS = 10;
 const CHEER_DAILY_REWARD_CAP = 3;
 const CHEER_REWARD_ACORNS = 10;
 
-// V2.50: Streak Shield & Weekend 2x Bonus
+// V2.51: Streak Shield, Weekend 3x & Taiwan National Holiday 8x Bonus
 const STREAK_SHIELD_PRICE = 250;
-const WEEKEND_COIN_MULTIPLIER = 2;
+const WEEKEND_COIN_MULTIPLIER = 3;
+const HOLIDAY_COIN_MULTIPLIER = 8;
+const TAIWAN_CALENDAR_CDN_URL = year => `https://cdn.jsdelivr.net/gh/ruyut/TaiwanCalendar/data/${year}.json`;
+const TAIWAN_CALENDAR_FALLBACK_URL = year => `https://raw.githubusercontent.com/ruyut/TaiwanCalendar/master/data/${year}.json`;
+// 離線或隔年資料尚未公布時的固定國定假日備援（農曆節日與連假補假由 TaiwanCalendar 每年自動同步）
+const TAIWAN_FIXED_HOLIDAYS = {
+  '01-01': '開國紀念日',
+  '02-28': '和平紀念日',
+  '04-04': '兒童節',
+  '05-01': '勞動節',
+  '09-28': '教師節',
+  '10-10': '國慶日',
+  '10-25': '臺灣光復節',
+  '12-25': '行憲紀念日'
+};
 
 // V2.50: Daily Mini-Quests Pool (自由增減或修改這裡即可調整每日任務！)
 // tier: 'easy' | 'medium' | 'goal'（每天會從三個級距各抽 1 個，共 3 個小任務）

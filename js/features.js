@@ -102,8 +102,108 @@ function closeActiveCelebrationModal(goCollection = false) {
 }
 
 // -------------------------------------------------------------------------
-// 2. WEEKEND 2x BONUS & STREAK SHIELD (連勝保護傘)
+// 2. WEEKEND 3x, TAIWAN NATIONAL HOLIDAY 8x & STREAK SHIELD (連勝保護傘)
 // -------------------------------------------------------------------------
+const twHolidayMemoryCache = {};   // { [year]: { 'YYYY-MM-DD': '節日名稱' } }
+const twHolidayLoadingYears = {};  // { [year]: Promise }
+
+function parseTaiwanCalendarJson(rawList) {
+  const map = {};
+  if (!Array.isArray(rawList)) return map;
+  for (const item of rawList) {
+    if (!item || !item.isHoliday) continue;
+    const desc = typeof item.description === 'string' ? item.description.trim() : '';
+    // 一般週六週日 description 為空字串；補行上班／調整上班非放假日
+    if (!desc || desc.includes('上班')) continue;
+    const rawDate = String(item.date || '').replace(/[^0-9]/g, '');
+    if (rawDate.length !== 8) continue;
+    const iso = `${rawDate.slice(0, 4)}-${rawDate.slice(4, 6)}-${rawDate.slice(6, 8)}`;
+    map[iso] = desc;
+  }
+  return map;
+}
+
+function getCachedTaiwanHolidays(year) {
+  const yStr = String(year);
+  if (twHolidayMemoryCache[yStr]) return twHolidayMemoryCache[yStr];
+  try {
+    const raw = localStorage.getItem(`puppy_tw_holidays_v1_${yStr}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.holidays && typeof parsed.holidays === 'object') {
+        twHolidayMemoryCache[yStr] = parsed.holidays;
+        return parsed.holidays;
+      }
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function loadTaiwanHolidaysForYear(year, forceRefresh = false) {
+  const yStr = String(year);
+  if (!/^\d{4}$/.test(yStr)) return null;
+  if (!forceRefresh) {
+    try {
+      const raw = localStorage.getItem(`puppy_tw_holidays_v1_${yStr}`);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const ageMs = Date.now() - Number(parsed.fetchedAt || 0);
+        // 30 天內有抓過有效資料就直接使用本機快取（省流量又支援離線）
+        if (parsed && parsed.holidays && Object.keys(parsed.holidays).length > 0 && ageMs < 30 * 24 * 60 * 60 * 1000) {
+          twHolidayMemoryCache[yStr] = parsed.holidays;
+          return parsed.holidays;
+        }
+      }
+    } catch (e) {}
+  }
+  if (twHolidayLoadingYears[yStr]) return twHolidayLoadingYears[yStr];
+
+  const task = (async () => {
+    const urls = [TAIWAN_CALENDAR_CDN_URL(yStr), TAIWAN_CALENDAR_FALLBACK_URL(yStr)];
+    for (const url of urls) {
+      try {
+        const res = await fetch(url, { method: 'GET' });
+        if (!res || !res.ok) continue;
+        const json = await res.json();
+        const holidays = parseTaiwanCalendarJson(json);
+        if (Object.keys(holidays).length > 0) {
+          twHolidayMemoryCache[yStr] = holidays;
+          try {
+            localStorage.setItem(`puppy_tw_holidays_v1_${yStr}`, JSON.stringify({
+              fetchedAt: Date.now(),
+              holidays
+            }));
+          } catch (e) {}
+          // 資料載入完成後即時刷新首頁倍率標籤與今日節日通知
+          if (typeof renderHome === 'function') renderHome();
+          if (typeof checkBonusDayLoginNotice === 'function') checkBonusDayLoginNotice();
+          return holidays;
+        }
+      } catch (e) {}
+    }
+    return getCachedTaiwanHolidays(yStr);
+  })();
+
+  twHolidayLoadingYears[yStr] = task;
+  try {
+    return await task;
+  } finally {
+    delete twHolidayLoadingYears[yStr];
+  }
+}
+
+function getTaiwanHolidayName(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string' || dateStr.length < 10) return '';
+  const year = dateStr.slice(0, 4);
+  const yearMap = getCachedTaiwanHolidays(year);
+  if (yearMap) {
+    return yearMap[dateStr] || '';
+  }
+  // 尚未完成網路同步前（或離線時），先以固定國定假日備援表判斷
+  const mmdd = dateStr.slice(5, 10);
+  return (typeof TAIWAN_FIXED_HOLIDAYS !== 'undefined' && TAIWAN_FIXED_HOLIDAYS[mmdd]) || '';
+}
+
 function isWeekendDate(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return false;
   const parts = dateStr.split('-').map(Number);
@@ -113,32 +213,88 @@ function isWeekendDate(dateStr) {
   return dow === 0 || dow === 6;
 }
 
-function getStepCoinMultiplier(dateStr) {
-  return isWeekendDate(dateStr) ? WEEKEND_COIN_MULTIPLIER : 1;
+function getStepBonusInfo(dateStr) {
+  const holidayName = getTaiwanHolidayName(dateStr);
+  if (holidayName) {
+    return {
+      multiplier: HOLIDAY_COIN_MULTIPLIER,
+      type: 'holiday',
+      holidayName,
+      shortTag: `${holidayName} ${HOLIDAY_COIN_MULTIPLIER} 倍`
+    };
+  }
+  if (isWeekendDate(dateStr)) {
+    return {
+      multiplier: WEEKEND_COIN_MULTIPLIER,
+      type: 'weekend',
+      holidayName: '',
+      shortTag: `週末 ${WEEKEND_COIN_MULTIPLIER} 倍`
+    };
+  }
+  return {
+    multiplier: 1,
+    type: 'normal',
+    holidayName: '',
+    shortTag: ''
+  };
 }
 
-function checkWeekendLoginNotice() {
+function getStepCoinMultiplier(dateStr) {
+  return getStepBonusInfo(dateStr).multiplier;
+}
+
+function checkBonusDayLoginNotice() {
   ensureProfileV4(state);
   const today = getTodayStr();
-  if (!isWeekendDate(today)) return false;
-  if (state.lastWeekendNotifDate === today) return false;
-  state.lastWeekendNotifDate = today;
+  const bonus = getStepBonusInfo(today);
+  if (bonus.multiplier <= 1) return false;
+
+  const notifKey = `${today}_${bonus.type}`;
+  if (state.lastWeekendNotifDate === notifKey) return false;
+  // 若今天已經彈過更高等級（例如已彈過 holiday 8 倍），不再重複彈週末 3 倍
+  if (state.lastWeekendNotifDate === `${today}_holiday`) return false;
+
+  state.lastWeekendNotifDate = notifKey;
   saveState();
+
+  if (bonus.type === 'holiday') {
+    const hName = bonus.holidayName || '國定假日';
+    enqueueCelebrationModal({
+      pill: '✨ 台灣國定假日超級加碼 ✨',
+      title: `🎊 ${hName}快樂・橡果 ${HOLIDAY_COIN_MULTIPLIER} 倍日！`,
+      subtitle: `${state.name}，今天散步超級大賺特賺喔！`,
+      emoji: '🧧',
+      itemTitle: `每 100 步 = +${HOLIDAY_COIN_MULTIPLIER} 🌰（平常 ${HOLIDAY_COIN_MULTIPLIER} 倍！！）`,
+      desc: `依據台灣行事曆，今天是「${hName}」！今天紀錄的每 100 步直接狂賺 ${HOLIDAY_COIN_MULTIPLIER} 顆橡果，快趁放假帶小狗出門走走吧～`,
+      claimLabel: `🐾 太讚啦！出門狂賺 ${HOLIDAY_COIN_MULTIPLIER} 倍橡果`,
+      showBadgeCabinetBtn: false,
+      sound: 'fanfare',
+      confetti: true,
+      extraConfetti: true
+    });
+    return true;
+  }
+
   const dow = new Date().getDay();
   const dayName = dow === 6 ? '週六' : '週日';
   enqueueCelebrationModal({
     pill: '✨ 週末限定加成活動 ✨',
-    title: `🎉 快樂${dayName}・橡果 2 倍日！`,
+    title: `🎉 快樂${dayName}・橡果 ${WEEKEND_COIN_MULTIPLIER} 倍日！`,
     subtitle: `${state.name}，今天散步超划算喔！`,
     emoji: '🌰',
-    itemTitle: '每 100 步 = +2 🌰（平常 2 倍！）',
-    desc: '週末假日帶小狗出門走走，今天紀錄的每 100 步都能獲得雙倍橡果！快和夥伴一起衝刺週末步數吧～',
-    claimLabel: '🐾 知道啦！出門賺 2 倍橡果',
+    itemTitle: `每 100 步 = +${WEEKEND_COIN_MULTIPLIER} 🌰（平常 ${WEEKEND_COIN_MULTIPLIER} 倍！）`,
+    desc: `週末假日帶小狗出門走走，今天紀錄的每 100 步都能獲得 ${WEEKEND_COIN_MULTIPLIER} 倍橡果！快和夥伴一起衝刺週末步數吧～`,
+    claimLabel: `🐾 知道啦！出門賺 ${WEEKEND_COIN_MULTIPLIER} 倍橡果`,
     showBadgeCabinetBtn: false,
     sound: 'ach',
     confetti: true
   });
   return true;
+}
+
+// 向下相容別名
+function checkWeekendLoginNotice() {
+  return checkBonusDayLoginNotice();
 }
 
 function checkMonthlyStreakShield() {
