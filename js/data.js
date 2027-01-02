@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.53';
+const APP_VERSION = 'V2.54';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;

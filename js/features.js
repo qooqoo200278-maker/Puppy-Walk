@@ -550,6 +550,7 @@ function claimDailyQuestChest(questId, forcedRoll = null) {
 // -------------------------------------------------------------------------
 // 4. TIERED DOG INTIMACY SYSTEM, MAX NOTIFICATIONS & WALK RELAY QUEUE
 // -------------------------------------------------------------------------
+const MAX_WALK_QUEUE = 3;
 const ORDER_CIRCLES = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
 function formatQueueOrder(idx) {
   return ORDER_CIRCLES[idx] || `#${idx + 1}`;
@@ -593,6 +594,7 @@ function getCleanWalkQueue(prof = state) {
     if (getDogIntimacyInfo(id, prof).maxed) continue;
     seen.add(id);
     clean.push(id);
+    if (clean.length >= MAX_WALK_QUEUE) break;
   }
   if (prof === state) {
     state.walkQueue = clean;
@@ -617,6 +619,11 @@ function toggleWalkQueueDog(skinId) {
     playTone('step');
     showToast('🐾', `已將「${item.breed}」移出接力名單`);
   } else {
+    if (queue.length >= MAX_WALK_QUEUE) {
+      playTone('step');
+      showToast('🐾', `散步接力名單最多選 ${MAX_WALK_QUEUE} 隻喔！`, '請先取消其中一隻，再加入新的小狗');
+      return;
+    }
     const wasEmpty = queue.length === 0;
     queue.push(skinId);
     state.walkQueue = queue;
@@ -830,10 +837,10 @@ function renderWalkQueuePanel() {
       <div class="flex items-start justify-between gap-2 flex-wrap">
         <div>
           <div class="flex items-center gap-1.5">
-            <h3 class="text-sm font-black text-cocoa">🐾 散步接力名單（自動輪流遛狗）</h3>
-            ${queue.length > 0 ? `<span class="text-[10px] font-black bg-peachLight text-berry px-2 py-0.5 rounded-full">排隊中 ${queue.length} 隻</span>` : ''}
+            <h3 class="text-sm font-black text-cocoa">🐾 散步接力名單（最多 3 隻）</h3>
+            <span class="text-[10px] font-black bg-peachLight text-berry px-2 py-0.5 rounded-full">${queue.length} / ${MAX_WALK_QUEUE} 隻</span>
           </div>
-          <p class="text-[11px] font-bold text-cocoaSoft mt-0.5">依序勾選未滿級的狗狗：前一位滿級時，多出來的步數會自動轉給下一位，完全不浪費！</p>
+          <p class="text-[11px] font-bold text-cocoaSoft mt-0.5">最多勾選 3 隻未滿級的狗狗：前一位滿級時，多出來的步數會自動轉給下一位，完全不浪費！</p>
         </div>
         ${queue.length > 0 ? `<button id="btn-clear-walk-queue" type="button" class="text-[11px] font-extrabold text-cocoaSoft hover:text-berry bg-cream hover:bg-peachLight/60 px-2.5 py-1 rounded-xl border border-[#E7DAC9] transition shrink-0">清空名單</button>` : ''}
       </div>

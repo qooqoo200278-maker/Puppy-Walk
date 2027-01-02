@@ -1120,8 +1120,10 @@ function renderCollection() {
             <button type="button" data-queue-toggle="${item.id}" class="w-full py-1.5 rounded-xl text-[11px] font-extrabold border transition ${
               inQueue
                 ? 'bg-royalLight border-royal/40 text-royal hover:brightness-95'
-                : 'bg-cream border-[#E5D7C5] text-cocoaSoft hover:bg-creamDark'
-            }">${inQueue ? `🐾 接力第 ${orderTag} 棒 ✓` : '🐾 ＋ 加入接力'}</button>
+                : walkQueue.length >= (typeof MAX_WALK_QUEUE !== 'undefined' ? MAX_WALK_QUEUE : 3)
+                  ? 'bg-cream/60 border-[#EAE0D2] text-cocoaSoft/55'
+                  : 'bg-cream border-[#E5D7C5] text-cocoaSoft hover:bg-creamDark'
+            }">${inQueue ? `🐾 接力第 ${orderTag} 棒 ✓` : (walkQueue.length >= (typeof MAX_WALK_QUEUE !== 'undefined' ? MAX_WALK_QUEUE : 3) ? '🐾 接力已滿 (3/3)' : '🐾 ＋ 加入接力')}</button>
           ` : ''}
         </div>
       </div>`;
