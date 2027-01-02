@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.51';
+const APP_VERSION = 'V2.52';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;
@@ -59,14 +59,14 @@ const REGIONS = [
     ]
   },
   {
-    id: 4, name: '星界篇', icon: '🌌',
+    id: 4, name: '奇幻篇', icon: '🌌',
     stops: [
       { steps: 990000, icon: '🔥', name: '炎龍峽谷' },
       { steps: 1080000, icon: '💎', name: '百萬水晶洞' },
       { steps: 1180000, icon: '🔮', name: '占星高塔' },
       { steps: 1280000, icon: '🌙', name: '銀月沙海' },
       { steps: 1390000, icon: '☄️', name: '彗星迴廊' },
-      { steps: 1500000, icon: '👑', name: '永恆星界王座' }
+      { steps: 1500000, icon: '👑', name: '星界王座' }
     ]
   }
 ];
@@ -79,6 +79,7 @@ const BADGE_ITEMS = [
   { id: 'badge_chosen_dog', name: '天選之狗・奇蹟徽章', price: 0, exclusive: true, tag: '1% 奇蹟限定', tagCls: 'bg-royalLight text-royal border border-royal/40', desc: '戴上王者金冠與星空披風、迎來黃金橡果雨的傳說奇蹟徽章，唯有在每日小任務寶箱抽中 1%（8,800 🌰）大獎的天選之狗才能擁有！' },
   { id: 'badge_intimacy_ahq', name: '阿Q・永遠的小寶貝', price: 0, exclusive: true, tag: '榮譽滿級限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '陪伴榮譽小寶貝「貴賓阿Q」散步達 300,000 步滿級親密度解鎖！調皮吐舌的小阿Q永遠是你最貼心的散步夥伴。' },
   { id: 'badge_intimacy_yoyo', name: 'Yoyo・永遠的小寶貝', price: 0, exclusive: true, tag: '榮譽滿級限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '陪伴榮譽小寶貝「柴犬Yoyo」散步達 300,000 步滿級親密度解鎖！戴著荷葉花朵領圈溫柔微笑的Yoyo永遠陪你同行。' },
+  { id: 'badge_intimacy_duoduo', name: '多多・永遠的小妹妹', price: 0, exclusive: true, tag: '榮譽滿級限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '陪伴榮譽小寶貝「小杜賓多多」散步達 300,000 步滿級親密度解鎖！戴著寶石皇冠與金線星空紅披風、有著招牌大立耳與小短尾的多多，永遠是最疼愛的小妹妹。' },
   { id: 'badge_ahq_yoyo', name: '阿Q＆Yoyo 牽手紀念章', price: 6800, tag: '情侶限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '刻著貴賓阿Q與柴犬Yoyo並肩微笑的愛心琺瑯章，紀念兩個人與毛孩一起走過的每一段溫柔日子。' },
   { id: 'badge_sakura', name: '春日櫻花鳥居徽章', price: 5600, tag: '風景收藏', tagCls: 'bg-[#FDECEF] text-[#B84A6A]', desc: '微風吹落粉紅花瓣，戴著紅圍巾的小狗走過木造鳥居，把春天散步最柔軟的風景別在收藏櫃裡。' },
   { id: 'badge_camping', name: '星空帳篷露營布章', price: 5800, tag: '刺繡款', tagCls: 'bg-royalLight text-royal', desc: '精緻刺繡邊框的夜空小帳篷，陪著睡著的小狗在星星與營燈下做個甜美的散步夢。' },
@@ -233,7 +234,8 @@ const DOG_INTIMACY_OVERRIDES = {
 };
 const HONOR_DOG_BADGE_MAP = {
   ah_q: 'badge_intimacy_ahq',
-  yoyo: 'badge_intimacy_yoyo'
+  yoyo: 'badge_intimacy_yoyo',
+  minpin: 'badge_intimacy_duoduo'
 };
 const CHEER_STICKERS = [
   { type: 'frisbee', emoji: '🥏', label: '丟飛盤', msg: '丟了一個超遠飛盤給你，快來追～' },
@@ -253,11 +255,12 @@ const DOG_BADGE_STYLES = {
   free:    { label: '🍓 我行我素',   cls: 'bg-[#F0EBE4] text-cocoaSoft' }
 };
 
-// Shop: 40 Cute Doodle Dog Breeds (Kindergarten Sticker Classification!)
+// Shop: Cute Doodle Dog Breeds (Kindergarten Sticker Classification!)
 const SHOP_ITEMS = [
-  // 💖 榮譽小寶貝 (Exclusive: 阿Q & Yoyo)
+  // 💖 榮譽小寶貝 (Exclusive: 阿Q, Yoyo & 小杜賓多多)
   { id: 'ah_q', group: 'small', breed: '貴賓阿Q', badge: 'honor', tier: '', rank: 0, name: '貴賓阿Q·鋪棉小背心', price: 1102, desc: '穿著米灰色鋪棉小背心、調皮舔著鼻子的雲朵毛小阿Q，專屬榮譽小寶貝！' },
   { id: 'yoyo', group: 'medium', breed: '柴犬Yoyo', badge: 'honor', tier: '', rank: 1, name: '柴犬Yoyo·荷葉花朵領圈', price: 1102, desc: '戴著奶油白緞面荷葉邊花朵頸圈與淡藍蝴蝶結、溫柔微笑的氣質淑女赤柴Yoyo！' },
+  { id: 'minpin', group: 'small', breed: '小杜賓多多', badge: 'honor', tier: '', rank: 2, name: '小杜賓多多·金鈴紅結項圈', price: 1102, desc: '有著招牌大立耳、暖紅棕亮毛與可愛小短尾，戴著黃色金鈴鐺與小紅蝴蝶結，最疼愛的小妹妹多多！' },
 
   // 👑 小小班長 (S Tier)
   { id: 'border_collie', group: 'large', breed: '邊境牧羊犬', badge: 'monitor', tier: 'S', rank: 1, name: '邊境牧羊犬·雛菊項圈', price: 1098, desc: '智商第1名！黑白經典毛色戴著小雛菊花圈，聰明伶俐' },
@@ -282,7 +285,6 @@ const SHOP_ITEMS = [
   { id: 'yorkie', group: 'small', breed: '約克夏', badge: 'good', tier: 'B', rank: 27, name: '約克夏·粉紅髮夾', price: 745, desc: '嬌小可愛的絲滑毛約克夏，綁著俏皮沖天炮蝴蝶結' },
   { id: 'schnauzer', group: 'large', breed: '巨型雪納瑞', badge: 'good', tier: 'B', rank: 28, name: '巨型雪納瑞·紅格領結', price: 745, desc: '濃密鬍子與大眉毛的老爺爺風雪納瑞，紳士感十足' },
   { id: 'samoyed', group: 'large', breed: '薩摩耶', badge: 'good', tier: 'B', rank: 33, name: '薩摩耶·暖黃圍巾', price: 767, desc: '毛絨絨微笑天使薩摩耶圍上太陽黃針織圍巾，超治癒' },
-  { id: 'minpin', group: 'small', breed: '小杜賓', badge: 'good', tier: 'B', rank: 36, name: '小杜賓·鵝黃蝴蝶結', price: 734, desc: '大耳朵黑褐色迷你杜賓，精神飽滿又愛撒嬌' },
   { id: 'dalmatian', group: 'large', breed: '大麥町', badge: 'good', tier: 'B', rank: 39, name: '大麥町·珊瑚紅項圈', price: 724, desc: '黑白圓點經典造型配銀色吊牌，跑跳活力滿分' },
   { id: 'shiba', group: 'medium', breed: '柴犬', badge: 'good', tier: '', rank: 94, name: '柴犬·湖水綠圍巾', price: 756, desc: '捲尾巴微笑赤柴圍上軟綿綿湖水綠針織圍巾，人氣滿分' },
   { id: 'american_bully', group: 'medium', breed: '美國惡霸犬', badge: 'good', tier: '', rank: 95, name: '美國惡霸犬·薄荷愛心項圈', price: 756, desc: '笑得超開心的壯壯呆萌藍灰惡霸犬，反差萌第一名' },
@@ -513,7 +515,8 @@ const ACHIEVEMENTS = [
   { id: 'int_10', cat: 'fun', rarity: 'legend', icon: '🌈', title: '汪星人萬人迷', desc: '與 10 隻狗狗培養親密度達到滿級 MAX', target: 10, reward: 1200, metric: 'maxedDogCount' },
   { id: 'int_20', cat: 'fun', rarity: 'mythic', icon: '👑', title: '步步小狗村超級摯友', desc: '與 20 隻狗狗培養親密度達到滿級 MAX', target: 20, reward: 2500, metric: 'maxedDogCount' },
   { id: 'honor_max_ahq', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：貴賓阿Q', desc: '陪伴榮譽小寶貝「貴賓阿Q」親密度達 MAX（300,000 步）解鎖專屬徽章', target: 1, reward: 1500, metric: 'honorMaxAhq' },
-  { id: 'honor_max_yoyo', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：柴犬Yoyo', desc: '陪伴榮譽小寶貝「柴犬Yoyo」親密度達 MAX（300,000 步）解鎖專屬徽章', target: 1, reward: 1500, metric: 'honorMaxYoyo' }
+  { id: 'honor_max_yoyo', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：柴犬Yoyo', desc: '陪伴榮譽小寶貝「柴犬Yoyo」親密度達 MAX（300,000 步）解鎖專屬徽章', target: 1, reward: 1500, metric: 'honorMaxYoyo' },
+  { id: 'honor_max_duoduo', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：小杜賓多多', desc: '陪伴榮譽小寶貝「小杜賓多多」親密度達 MAX（300,000 步）解鎖專屬豪華徽章', target: 1, reward: 1500, metric: 'honorMaxDuoduo' }
 ];
 
 const ACH_CATS = [
@@ -534,9 +537,13 @@ const ACH_STATUS = [
 
 const SHOP_FILTERS = [
   { id: 'all', label: '全部' },
-  { id: 'high', label: '榮譽 / 班長 / 模範生' },
-  { id: 'small', label: '小型犬' },
-  { id: 'medium_large', label: '中大型犬' }
+  { id: 'honor', label: '💖 榮譽小寶貝' },
+  { id: 'monitor', label: '👑 小小班長' },
+  { id: 'model', label: '🌟 模範生' },
+  { id: 'good', label: '🎀 乖寶寶' },
+  { id: 'curious', label: '🍊 好奇寶寶' },
+  { id: 'soft', label: '☁️ 迷糊軟糖' },
+  { id: 'free', label: '🍓 我行我素' }
 ];
 
 const SPEECH_LINES = {

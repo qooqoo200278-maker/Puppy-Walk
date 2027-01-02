@@ -20,8 +20,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="./js/tailwind-config.js?v=2.51"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=2.51" />
+  <script src="./js/tailwind-config.js?v=2.52"></script>
+  <link rel="stylesheet" href="./css/styles.css?v=2.52" />
 </head>
 <body class="pb-24 md:pb-10">
   <!-- Toast Container -->
@@ -42,7 +42,7 @@
             </button>
           </div>
           <p class="text-[10px] sm:text-[11px] font-medium text-cocoaSoft whitespace-nowrap">
-            手動紀錄每日真實步數 · V2.51
+            手動紀錄每日真實步數 · V2.52
           </p>
         </div>
       </div>
@@ -246,18 +246,6 @@
             儲存
           </button>
         </form>
-
-        <div class="grid grid-cols-3 gap-2">
-          <button type="button" data-add-steps="500" class="quick-add-btn bg-sageLight hover:bg-sage/25 border border-sage/35 text-sageDark font-black py-2 rounded-2xl text-xs transition">
-            +500 步
-          </button>
-          <button type="button" data-add-steps="1000" class="quick-add-btn bg-sageLight hover:bg-sage/25 border border-sage/35 text-sageDark font-black py-2 rounded-2xl text-xs transition">
-            +1,000 步
-          </button>
-          <button type="button" data-add-steps="2000" class="quick-add-btn bg-sageLight hover:bg-sage/25 border border-sage/35 text-sageDark font-black py-2 rounded-2xl text-xs transition">
-            +2,000 步
-          </button>
-        </div>
       </div>
 
       <!-- Daily 3 Random Mini-Quests & Treasure Chest Card -->
@@ -515,6 +503,8 @@
         </div>
       </div>
 
+      <div id="walk-queue-panel" class="hidden"></div>
+
       <div id="collection-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
     </section>
 
@@ -715,11 +705,11 @@
     </div>
   </div>
 
-  <script src="./js/assets.js?v=2.51"></script>
-  <script src="./js/data.js?v=2.51"></script>
-  <script src="./js/audio.js?v=2.51"></script>
-  <script src="./js/pk.js?v=2.51"></script>
-  <script src="./js/features.js?v=2.51"></script>
-  <script src="./js/app.js?v=2.51"></script>
+  <script src="./js/assets.js?v=2.52"></script>
+  <script src="./js/data.js?v=2.52"></script>
+  <script src="./js/audio.js?v=2.52"></script>
+  <script src="./js/pk.js?v=2.52"></script>
+  <script src="./js/features.js?v=2.52"></script>
+  <script src="./js/app.js?v=2.52"></script>
 </body>
 </html>

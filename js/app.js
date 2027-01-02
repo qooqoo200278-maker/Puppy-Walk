@@ -73,7 +73,8 @@ function defaultProfileData(name, breed) {
     petDate: '',
     petCountToday: 0,
     dogSteps: {},
-    maxedDogs: []
+    maxedDogs: [],
+    walkQueue: []
   };
 }
 
@@ -140,6 +141,10 @@ function ensureProfileV4(p) {
   if (typeof p.petCountToday !== 'number' || !isFinite(p.petCountToday)) p.petCountToday = 0;
   if (!p.dogSteps || typeof p.dogSteps !== 'object' || Array.isArray(p.dogSteps)) p.dogSteps = {};
   if (!Array.isArray(p.maxedDogs)) p.maxedDogs = [];
+  if (!Array.isArray(p.walkQueue)) p.walkQueue = [];
+  if (p.maxedDogs.includes('minpin') && !p.ownedBadges.includes('badge_intimacy_duoduo')) {
+    p.ownedBadges.push('badge_intimacy_duoduo');
+  }
   if (!p.equippedSkin || !SKIN_IMGS[p.equippedSkin]) p.equippedSkin = p.breed === 'white' ? 'classic_white' : 'classic_golden';
   return p;
 }
@@ -151,9 +156,9 @@ let shopSection = 'dogs'; // 'dogs' | 'badges'
 let shopFilter = 'all';
 let shopShowOwned = false;
 let collectionSection = 'dogs'; // 'dogs' | 'badges' | 'postcards'
-let mapMode = 'kingdom'; // 'kingdom' | 'worldtour'
-let activeRegionIdx = 0;
-let activeWtRegionIdx = 0;
+let mapMode = null; // null = auto ('kingdom' | 'worldtour')
+let activeRegionIdx = null;
+let activeWtRegionIdx = null;
 let pendingIncomingCheer = null;
 let selectedEntryDate = getTodayStr();
 let walkAnimTimer = null;
@@ -175,6 +180,9 @@ function switchProfile(id) {
     state.ownedItems = [];
   }
   ensureProfileV4(state);
+  mapMode = null;
+  activeRegionIdx = null;
+  activeWtRegionIdx = null;
   if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShield();
   if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield();
   saveState();
@@ -259,7 +267,8 @@ function computeMetrics() {
     jackpotWins: state.jackpotWins || 0,
     maxedDogCount: maxedDogs.length,
     honorMaxAhq: maxedDogs.includes('ah_q') ? 1 : 0,
-    honorMaxYoyo: maxedDogs.includes('yoyo') ? 1 : 0
+    honorMaxYoyo: maxedDogs.includes('yoyo') ? 1 : 0,
+    honorMaxDuoduo: maxedDogs.includes('minpin') ? 1 : 0
   };
 }
 
@@ -303,9 +312,26 @@ function triggerWalkAnim() {
   }, 1500);
 }
 
+function getCurrentKingdomProgress(totalSteps) {
+  let regionIdx = 0;
+  let stop = ALL_STOPS[0];
+  for (const r of REGIONS) {
+    for (const cp of r.stops) {
+      if (totalSteps >= cp.steps) {
+        regionIdx = r.id;
+        stop = cp;
+      }
+    }
+  }
+  return { regionIdx, stop };
+}
+
 function setStepsForDate(dateStr, newTotal, mode = 'set') {
   const today = getTodayStr();
   const isBackfill = dateStr < today;
+  const prevTotalSteps = computeMetrics().totalSteps;
+  const prevKingdom = getCurrentKingdomProgress(prevTotalSteps);
+  const prevWt = getWorldTourProgress(prevTotalSteps);
   const prevSteps = Number(state.stepsByDate[dateStr] || 0);
   const prevGoalMet = prevSteps >= state.dailyGoal;
   const clamped = Math.max(0, Math.min(150000, Math.round(newTotal)));
@@ -322,6 +348,16 @@ function setStepsForDate(dateStr, newTotal, mode = 'set') {
     ? getStepBonusInfo(dateStr)
     : { multiplier: 1, type: 'normal', holidayName: '', shortTag: '' };
   const metrics = computeMetrics();
+  const nextKingdom = getCurrentKingdomProgress(metrics.totalSteps);
+  const nextWt = getWorldTourProgress(metrics.totalSteps);
+  if (nextKingdom.regionIdx !== prevKingdom.regionIdx) activeRegionIdx = null;
+  if (nextWt.unlocked !== prevWt.unlocked) {
+    mapMode = null;
+    activeWtRegionIdx = null;
+  } else if (nextWt.unlocked && prevWt.unlocked && nextWt.region.idx !== prevWt.region.idx) {
+    activeWtRegionIdx = null;
+  }
+
   const earned = checkCoinRewards(metrics.totalSteps, bonus.multiplier);
   playTone(earned > 0 ? 'coin' : 'step');
   triggerWalkAnim();
@@ -501,6 +537,8 @@ function renderHome() {
 
   // 5x Expanded World Map + Infinite World Tour
   const wt = getWorldTourProgress(m.totalSteps);
+  const kingdomProg = getCurrentKingdomProgress(m.totalSteps);
+  const effectiveMapMode = mapMode || (wt.unlocked ? 'worldtour' : 'kingdom');
   const mapCard = document.getElementById('map-card');
   const btnKingdom = document.getElementById('btn-map-kingdom');
   const btnWt = document.getElementById('btn-map-worldtour');
@@ -508,18 +546,20 @@ function renderHome() {
   const heroBg = document.getElementById('hero-bg-img');
   const heroOverlay = document.getElementById('hero-bg-overlay');
 
-  btnKingdom.className = `flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition ${mapMode === 'kingdom' ? 'bg-sageDark text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
-  btnWt.className = `flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition ${mapMode === 'worldtour' ? 'bg-royal text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
+  btnKingdom.className = `flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition ${effectiveMapMode === 'kingdom' ? 'bg-sageDark text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
+  btnWt.className = `flex-1 py-1.5 px-2.5 rounded-xl text-xs font-extrabold transition ${effectiveMapMode === 'worldtour' ? 'bg-royal text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
   btnWt.innerHTML = wt.unlocked ? `✈️ 環遊世界（第${wt.lap}週目）` : `🔒 環遊世界（無限週目）`;
 
   document.getElementById('total-steps-text').textContent = m.totalSteps.toLocaleString();
   document.getElementById('total-km-text').textContent = (m.totalSteps * STEP_TO_KM).toFixed(1);
 
   // Update Hero Location pill & backdrop
+  let currentWtStopDelta = null;
   if (wt.unlocked) {
     const rel = wt.lapPos - wt.region.offset;
     let curStop = wt.region.stops[0];
     for (const st of wt.region.stops) { if (rel >= st.delta) curStop = st; }
+    currentWtStopDelta = curStop.delta;
     document.getElementById('scene-location-icon').textContent = curStop.icon;
     document.getElementById('scene-location-name').textContent = `${curStop.name} · 第${wt.lap}週目`;
     if (heroBg && POSTCARD_IMGS[wt.region.id]) {
@@ -527,15 +567,17 @@ function renderHome() {
       heroOverlay.style.background = wt.region.heroOverlay;
     }
   } else {
-    let currentStop = ALL_STOPS[0];
-    for (const cp of ALL_STOPS) { if (m.totalSteps >= cp.steps) currentStop = cp; }
+    const currentStop = kingdomProg.stop;
     document.getElementById('scene-location-icon').textContent = currentStop.icon;
     document.getElementById('scene-location-name').textContent = currentStop.name;
     if (heroBg && window.__DEFAULT_HERO_BG__) heroBg.src = window.__DEFAULT_HERO_BG__;
     if (heroOverlay) heroOverlay.style.background = '';
   }
 
-  if (mapMode === 'kingdom') {
+  const tabsEl = document.getElementById('region-tabs');
+
+  if (effectiveMapMode === 'kingdom') {
+    const displayRegionIdx = activeRegionIdx !== null ? activeRegionIdx : kingdomProg.regionIdx;
     mapCard.style.background = '#FFFFFF';
     wtBanner.classList.add('hidden');
     document.getElementById('map-card-title').textContent = '🗺️ 五大王國長征地圖（30 站）';
@@ -551,24 +593,36 @@ function renderHome() {
       ? `下一站：${nextStop.name}（差 ${(nextStop.steps - m.totalSteps).toLocaleString()} 步）`
       : '已解鎖環遊世界 ✈️';
 
-    document.getElementById('region-tabs').innerHTML = REGIONS.map(r => {
-      const active = r.id === activeRegionIdx;
+    tabsEl.innerHTML = REGIONS.map(r => {
+      const active = r.id === displayRegionIdx;
+      const isCurrentRegion = !wt.unlocked && r.id === kingdomProg.regionIdx;
       const doneCount = r.stops.filter(s => m.totalSteps >= s.steps).length;
       return `<button type="button" data-region-id="${r.id}" class="region-tab-btn px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
         active ? 'bg-royal text-white shadow-sm' : 'bg-cream text-cocoaSoft hover:bg-creamDark'
-      }">${r.icon} ${r.name} (${doneCount}/6)</button>`;
+      }">${isCurrentRegion ? '📍 ' : ''}${r.icon} ${r.name} (${doneCount}/6)</button>`;
     }).join('');
     document.querySelectorAll('.region-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => { activeRegionIdx = Number(btn.dataset.regionId); renderHome(); });
     });
 
-    const region = REGIONS[activeRegionIdx];
+    const activeTabBtn = tabsEl.querySelector(`[data-region-id="${displayRegionIdx}"]`);
+    if (activeTabBtn && tabsEl.scrollWidth > tabsEl.clientWidth) {
+      tabsEl.scrollLeft = Math.max(0, activeTabBtn.offsetLeft - tabsEl.offsetLeft - 16);
+    }
+
+    const region = REGIONS[displayRegionIdx] || REGIONS[0];
     document.getElementById('trail-checkpoints').innerHTML = region.stops.map(cp => {
       const reached = m.totalSteps >= cp.steps;
+      const isCurrentStop = !wt.unlocked && cp.steps === kingdomProg.stop.steps;
       return `
-        <div class="rounded-2xl p-2.5 text-center border transition ${
-          reached ? 'bg-sageLight border-sage/50' : 'bg-cream border-[#EFE3D3] opacity-70'
+        <div class="rounded-2xl p-2.5 text-center transition ${
+          isCurrentStop
+            ? 'border-2 bg-peachLight/70 border-berry shadow-sm ring-2 ring-peach/45'
+            : reached
+              ? 'border bg-sageLight border-sage/50'
+              : 'border bg-cream border-[#EFE3D3] opacity-70'
         }">
+          ${isCurrentStop ? '<div class="mb-0.5"><span class="inline-block text-[9px] font-black bg-berry text-white px-2 py-0.5 rounded-full">📍 目前位置</span></div>' : ''}
           <div class="text-xl">${cp.icon}</div>
           <div class="text-xs font-black text-cocoa leading-tight mt-0.5 truncate">${cp.name}</div>
           <div class="text-[10px] font-bold text-cocoaSoft">${(cp.steps / 1000).toLocaleString()}k 步</div>
@@ -576,7 +630,9 @@ function renderHome() {
     }).join('');
   } else {
     // WORLD TOUR MODE
-    const wr = WORLD_TOUR_REGIONS[activeWtRegionIdx] || WORLD_TOUR_REGIONS[0];
+    const currentWtRegionIdx = wt.unlocked ? wt.region.idx : 0;
+    const displayWtRegionIdx = activeWtRegionIdx !== null ? activeWtRegionIdx : currentWtRegionIdx;
+    const wr = WORLD_TOUR_REGIONS[displayWtRegionIdx] || WORLD_TOUR_REGIONS[0];
     mapCard.style.background = wr.cardBg;
     const lapNum = wt.unlocked ? wt.lap : 1;
     document.getElementById('map-card-title').textContent = `✈️ 環遊世界篇 · 第 ${lapNum} 週目`;
@@ -590,17 +646,23 @@ function renderHome() {
       ? `📍 ${wr.shortName} · ${(wr.length / 10000).toFixed(0)}萬步長征`
       : `還差 ${(BASE_KINGDOM_MAX - m.totalSteps).toLocaleString()} 步解鎖`;
 
-    document.getElementById('region-tabs').innerHTML = WORLD_TOUR_REGIONS.map(r => {
-      const active = r.idx === activeWtRegionIdx;
+    tabsEl.innerHTML = WORLD_TOUR_REGIONS.map(r => {
+      const active = r.idx === displayWtRegionIdx;
+      const isCurrentWtRegion = wt.unlocked && r.idx === currentWtRegionIdx;
       const regionStartInTotal = BASE_KINGDOM_MAX + (lapNum - 1) * WORLD_TOUR_LAP_STEPS + r.offset;
       const doneCount = r.stops.filter(s => m.totalSteps >= regionStartInTotal + s.delta).length;
       return `<button type="button" data-wt-idx="${r.idx}" class="wt-tab-btn px-3 py-1.5 rounded-full text-xs font-extrabold whitespace-nowrap transition ${
         active ? 'bg-royal text-white shadow-sm' : 'bg-white/80 border border-[#E7DAC9] text-cocoaSoft hover:bg-white'
-      }">${r.icon} ${r.shortName} (${doneCount}/6)</button>`;
+      }">${isCurrentWtRegion ? '📍 ' : ''}${r.icon} ${r.shortName} (${doneCount}/6)</button>`;
     }).join('');
     document.querySelectorAll('.wt-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => { activeWtRegionIdx = Number(btn.dataset.wtIdx); renderHome(); });
     });
+
+    const activeWtBtn = tabsEl.querySelector(`[data-wt-idx="${displayWtRegionIdx}"]`);
+    if (activeWtBtn && tabsEl.scrollWidth > tabsEl.clientWidth) {
+      tabsEl.scrollLeft = Math.max(0, activeWtBtn.offsetLeft - tabsEl.offsetLeft - 16);
+    }
 
     const regionAbsStart = BASE_KINGDOM_MAX + (lapNum - 1) * WORLD_TOUR_LAP_STEPS + wr.offset;
     const postcardUnlocked = m.totalSteps >= regionAbsStart + wr.length;
@@ -624,10 +686,16 @@ function renderHome() {
     document.getElementById('trail-checkpoints').innerHTML = wr.stops.map(cp => {
       const targetSteps = regionAbsStart + cp.delta;
       const reached = m.totalSteps >= targetSteps;
+      const isCurrentStop = wt.unlocked && wr.idx === currentWtRegionIdx && cp.delta === currentWtStopDelta;
       return `
-        <div class="rounded-2xl p-2.5 text-center border transition ${
-          reached ? 'bg-white border-royal/50 shadow-sm' : 'bg-white/65 border-[#E8DBCA] opacity-75'
+        <div class="rounded-2xl p-2.5 text-center transition ${
+          isCurrentStop
+            ? 'border-2 bg-peachLight/75 border-berry shadow-sm ring-2 ring-peach/45'
+            : reached
+              ? 'border bg-white border-royal/50 shadow-sm'
+              : 'border bg-white/65 border-[#E8DBCA] opacity-75'
         }">
+          ${isCurrentStop ? '<div class="mb-0.5"><span class="inline-block text-[9px] font-black bg-berry text-white px-2 py-0.5 rounded-full">📍 目前位置</span></div>' : ''}
           <div class="text-xl">${cp.icon}</div>
           <div class="text-xs font-black text-cocoa leading-tight mt-0.5 truncate">${cp.name}</div>
           <div class="text-[10px] font-bold text-cocoaSoft">${(targetSteps / 10000).toFixed(1)}萬步</div>
@@ -864,9 +932,7 @@ function renderShop() {
   const items = SHOP_ITEMS.filter(item => {
     const owned = item.price === 0 || (state.ownedItems || []).includes(item.id);
     if (!shopShowOwned && owned) return false;
-    if (shopFilter === 'high') return item.badge === 'honor' || item.badge === 'monitor' || item.badge === 'model';
-    if (shopFilter === 'small') return item.group === 'small';
-    if (shopFilter === 'medium_large') return item.group === 'medium' || item.group === 'large';
+    if (shopFilter !== 'all') return item.badge === shopFilter;
     return true;
   }).sort((a, b) => {
     const diff = (RARITY_ORDER[b.badge] || 0) - (RARITY_ORDER[a.badge] || 0);
@@ -894,7 +960,7 @@ function renderShop() {
       }">
         <div>
           <div class="flex items-center justify-center gap-1 mb-1.5 flex-wrap">
-            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${rarity.cls}">${rarity.label}${item.tier ? ' · ' + item.tier : ''}</span>
+            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${rarity.cls}">${rarity.label}</span>
             ${owned ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-sageLight text-sageDark">已擁有</span>` : ''}
           </div>
           <div class="w-24 h-24 mx-auto rounded-2xl bg-cream border border-[#EFE3D3] flex items-center justify-center p-1 overflow-hidden">
@@ -944,8 +1010,10 @@ function renderCollection() {
   document.getElementById('btn-col-postcards').textContent = `📮 明信片 (${unlockedPostcards.length})`;
 
   const grid = document.getElementById('collection-grid');
+  const queuePanel = document.getElementById('walk-queue-panel');
 
   if (collectionSection === 'badges') {
+    if (queuePanel) queuePanel.classList.add('hidden');
     document.getElementById('collection-progress-label').textContent = '徽章進度';
     document.getElementById('collection-count').textContent = ownedBadgesList.length;
     document.getElementById('collection-total').textContent = BADGE_ITEMS.length;
@@ -974,6 +1042,7 @@ function renderCollection() {
   }
 
   if (collectionSection === 'postcards') {
+    if (queuePanel) queuePanel.classList.add('hidden');
     document.getElementById('collection-progress-label').textContent = '明信片';
     document.getElementById('collection-count').textContent = unlockedPostcards.length;
     document.getElementById('collection-total').textContent = WORLD_TOUR_REGIONS.length;
@@ -999,6 +1068,9 @@ function renderCollection() {
   }
 
   // OWNED DOGS
+  if (typeof renderWalkQueuePanel === 'function') renderWalkQueuePanel();
+  const walkQueue = typeof getCleanWalkQueue === 'function' ? getCleanWalkQueue(state) : [];
+
   document.getElementById('collection-progress-label').textContent = '狗狗進度';
   document.getElementById('collection-count').textContent = ownedDogs.length;
   document.getElementById('collection-total').textContent = SHOP_ITEMS.length;
@@ -1010,14 +1082,18 @@ function renderCollection() {
       ? getDogIntimacyInfo(item.id)
       : { steps: 0, target: 20000, pct: 0, maxed: false, level: 1 };
     const isHonorDog = typeof HONOR_DOG_BADGE_MAP !== 'undefined' && !!HONOR_DOG_BADGE_MAP[item.id];
+    const queueIdx = walkQueue.indexOf(item.id);
+    const inQueue = queueIdx >= 0;
+    const orderTag = typeof formatQueueOrder === 'function' ? formatQueueOrder(queueIdx) : `#${queueIdx + 1}`;
     return `
       <div class="bg-white rounded-3xl p-3.5 border-2 shadow-card flex flex-col justify-between gap-2.5 text-center transition ${
-        equipped ? 'border-peach bg-peachLight/35' : 'border-[#EDE1D1]'
+        equipped ? 'border-peach bg-peachLight/35' : (inQueue ? 'border-royal/50 bg-royalLight/15' : 'border-[#EDE1D1]')
       }">
         <div>
           <div class="flex items-center justify-center gap-1 mb-1.5 flex-wrap">
-            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${rarity.cls}">${rarity.label}${item.tier ? ' · ' + item.tier : ''}</span>
+            <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${rarity.cls}">${rarity.label}</span>
             ${intInfo.maxed ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-peachLight text-berry">💖 MAX</span>` : ''}
+            ${inQueue ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-royalLight text-royal">🐾 接力 ${orderTag}</span>` : ''}
             ${item.price === 0 ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-goldLight text-[#9E6E0C]">預設夥伴</span>` : ''}
           </div>
           <div class="w-24 h-24 mx-auto rounded-2xl bg-cream border border-[#EFE3D3] flex items-center justify-center p-1 overflow-hidden">
@@ -1036,15 +1112,25 @@ function renderCollection() {
             ${isHonorDog && !intInfo.maxed ? `<div class="text-[9px] font-bold text-[#9E5B08] text-center">🏅 滿級解鎖專屬榮譽徽章</div>` : ''}
           </div>
         </div>
-        <div>
+        <div class="space-y-1.5">
           <button type="button" data-col-equip="${item.id}" ${equipped ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-black transition ${
             equipped ? 'bg-peachLight text-berry cursor-default' : 'bg-sageDark text-white hover:brightness-95'
           }">${equipped ? '💖 陪伴散步中' : '換上這隻'}</button>
+          ${!intInfo.maxed ? `
+            <button type="button" data-queue-toggle="${item.id}" class="w-full py-1.5 rounded-xl text-[11px] font-extrabold border transition ${
+              inQueue
+                ? 'bg-royalLight border-royal/40 text-royal hover:brightness-95'
+                : 'bg-cream border-[#E5D7C5] text-cocoaSoft hover:bg-creamDark'
+            }">${inQueue ? `🐾 接力第 ${orderTag} 棒 ✓` : '🐾 ＋ 加入接力'}</button>
+          ` : ''}
         </div>
       </div>`;
   }).join('');
 
   grid.querySelectorAll('[data-col-equip]').forEach(b => b.addEventListener('click', () => toggleEquip(b.dataset.colEquip)));
+  grid.querySelectorAll('[data-queue-toggle]').forEach(b => b.addEventListener('click', () => {
+    if (typeof toggleWalkQueueDog === 'function') toggleWalkQueueDog(b.dataset.queueToggle);
+  }));
 }
 
 function buyItem(id) {
@@ -1063,6 +1149,13 @@ function toggleEquip(id) {
   const item = SHOP_ITEMS.find(i => i.id === id);
   if (!item) return;
   state.equippedSkin = id;
+  if (Array.isArray(state.walkQueue)) {
+    const qIdx = state.walkQueue.indexOf(id);
+    if (qIdx > 0) {
+      state.walkQueue.splice(qIdx, 1);
+      state.walkQueue.unshift(id);
+    }
+  }
   playTone('pet');
   showToast('🐶', `已換上：${item.name}`, '左上角大頭貼也同步變換囉！');
   saveState(); renderAll();
@@ -1193,6 +1286,7 @@ function importProfileBackup(file) {
       const parsed = JSON.parse(String(reader.result || ''));
       if (!parsed || typeof parsed !== 'object' || !parsed.stepsByDate) { showToast('⚠️', '不是有效的存檔備份檔'); return; }
       state = { ...defaultProfileData(parsed.name || state.name, state.breed), ...parsed, equipped: { hat: null, neck: null, armor: null, ...(parsed.equipped || {}) } };
+      mapMode = null; activeRegionIdx = null; activeWtRegionIdx = null;
       saveState(); renderAll(); celebrateConfetti(false);
       showToast('✅', `已還原「${state.name}」的進度！`);
     } catch (e) { showToast('⚠️', '讀取備份失敗'); }
@@ -1219,8 +1313,8 @@ function bindEvents() {
   }
   document.getElementById('btn-go-wardrobe').addEventListener('click', () => { activeTab = 'collection'; renderNav(); });
   document.getElementById('btn-collection-to-shop').addEventListener('click', () => { activeTab = 'shop'; renderNav(); });
-  document.getElementById('btn-map-kingdom').addEventListener('click', () => { mapMode = 'kingdom'; renderHome(); });
-  document.getElementById('btn-map-worldtour').addEventListener('click', () => { mapMode = 'worldtour'; renderHome(); });
+  document.getElementById('btn-map-kingdom').addEventListener('click', () => { mapMode = 'kingdom'; activeRegionIdx = null; renderHome(); });
+  document.getElementById('btn-map-worldtour').addEventListener('click', () => { mapMode = 'worldtour'; activeWtRegionIdx = null; renderHome(); });
   document.getElementById('btn-shop-dogs').addEventListener('click', () => { shopSection = 'dogs'; renderShop(); });
   document.getElementById('btn-shop-badges').addEventListener('click', () => { shopSection = 'badges'; renderShop(); });
   document.getElementById('shop-show-owned-toggle').addEventListener('change', e => { shopShowOwned = !!e.target.checked; renderShop(); });
@@ -1309,13 +1403,6 @@ function bindEvents() {
   document.getElementById('btn-jump-yesterday').addEventListener('click', () => {
     selectedEntryDate = addDaysStr(getTodayStr(), -1); activeTab = 'home'; renderAll();
     document.getElementById('step-entry-card').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-
-  document.querySelectorAll('.quick-add-btn').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const cur = Number(state.stepsByDate[selectedEntryDate] || 0);
-      setStepsForDate(selectedEntryDate, cur + Number(btn.dataset.addSteps), 'add');
-    });
   });
 
   document.getElementById('custom-steps-form').addEventListener('submit', e => {
@@ -1443,6 +1530,7 @@ async function cloudRestoreFullProfile() {
     rootStore.profiles[pid] = parsed;
     ensureProfileV4(rootStore.profiles[pid], pid);
     state = rootStore.profiles[pid];
+    mapMode = null; activeRegionIdx = null; activeWtRegionIdx = null;
     if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShield();
     if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield();
     saveState();

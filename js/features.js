@@ -90,7 +90,7 @@ function closeActiveCelebrationModal(goCollection = false) {
   if (cur && cur.confetti !== false) celebrateConfetti(true);
   if (goCollection) {
     activeTab = 'collection';
-    collectionSection = 'badges';
+    collectionSection = (cur && cur.collectionTarget) || 'badges';
     renderNav();
     renderCollection();
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -548,8 +548,19 @@ function claimDailyQuestChest(questId, forcedRoll = null) {
 }
 
 // -------------------------------------------------------------------------
-// 4. TIERED DOG INTIMACY SYSTEM & HONOR DOG BADGES
+// 4. TIERED DOG INTIMACY SYSTEM, MAX NOTIFICATIONS & WALK RELAY QUEUE
 // -------------------------------------------------------------------------
+const ORDER_CIRCLES = ['①', '②', '③', '④', '⑤', '⑥', '⑦', '⑧', '⑨', '⑩'];
+function formatQueueOrder(idx) {
+  return ORDER_CIRCLES[idx] || `#${idx + 1}`;
+}
+
+function isDogOwned(skinId, prof = state) {
+  const item = SHOP_ITEMS.find(i => i.id === skinId);
+  if (!item) return false;
+  return item.price === 0 || (Array.isArray(prof.ownedItems) && prof.ownedItems.includes(skinId));
+}
+
 function getDogIntimacyTarget(skinId) {
   if (typeof DOG_INTIMACY_OVERRIDES !== 'undefined' && DOG_INTIMACY_OVERRIDES[skinId]) {
     return DOG_INTIMACY_OVERRIDES[skinId];
@@ -572,45 +583,292 @@ function getDogIntimacyInfo(skinId, prof = state) {
   return { steps, target, pct, maxed, level };
 }
 
+function getCleanWalkQueue(prof = state) {
+  const raw = Array.isArray(prof.walkQueue) ? prof.walkQueue : [];
+  const seen = new Set();
+  const clean = [];
+  for (const id of raw) {
+    if (!id || seen.has(id)) continue;
+    if (!isDogOwned(id, prof)) continue;
+    if (getDogIntimacyInfo(id, prof).maxed) continue;
+    seen.add(id);
+    clean.push(id);
+  }
+  if (prof === state) {
+    state.walkQueue = clean;
+  }
+  return clean;
+}
+
+function toggleWalkQueueDog(skinId) {
+  ensureProfileV4(state);
+  const item = SHOP_ITEMS.find(i => i.id === skinId);
+  if (!item || !isDogOwned(skinId)) return;
+  const info = getDogIntimacyInfo(skinId);
+  if (info.maxed) {
+    showToast('💖', `「${item.breed}」親密度已經滿級囉！`, '可以挑選其他還沒滿級的狗狗加入接力');
+    return;
+  }
+  const queue = getCleanWalkQueue(state);
+  const existingIdx = queue.indexOf(skinId);
+  if (existingIdx >= 0) {
+    queue.splice(existingIdx, 1);
+    state.walkQueue = queue;
+    playTone('step');
+    showToast('🐾', `已將「${item.breed}」移出接力名單`);
+  } else {
+    const wasEmpty = queue.length === 0;
+    queue.push(skinId);
+    state.walkQueue = queue;
+    playTone('pet');
+    const curActiveInfo = getDogIntimacyInfo(getActiveSkinId());
+    if (wasEmpty && (curActiveInfo.maxed || getActiveSkinId() !== skinId)) {
+      state.equippedSkin = skinId;
+      showToast('🐾', `已開啟散步接力！第 ① 棒：${item.breed}`, '已自動換上陪走，滿級後步數會自動轉給下一棒！');
+    } else {
+      showToast('🐾', `已加入接力第 ${formatQueueOrder(queue.length - 1)} 棒：${item.breed}`, '前一隻滿級後，多出的步數會自動接力不浪費！');
+    }
+  }
+  saveState();
+  renderAll();
+}
+
+function moveWalkQueueDog(skinId, dir) {
+  ensureProfileV4(state);
+  const queue = getCleanWalkQueue(state);
+  const idx = queue.indexOf(skinId);
+  if (idx < 0) return;
+  const nextIdx = idx + dir;
+  if (nextIdx < 0 || nextIdx >= queue.length) return;
+  const [moved] = queue.splice(idx, 1);
+  queue.splice(nextIdx, 0, moved);
+  state.walkQueue = queue;
+  if (nextIdx === 0) {
+    state.equippedSkin = moved;
+  }
+  playTone('step');
+  saveState();
+  renderAll();
+}
+
+function clearWalkQueue() {
+  ensureProfileV4(state);
+  if (!state.walkQueue || state.walkQueue.length === 0) return;
+  state.walkQueue = [];
+  playTone('step');
+  showToast('🐾', '已清空散步接力名單', '恢復由目前陪伴的小狗累積親密度');
+  saveState();
+  renderAll();
+}
+
+function sendIntimacyBrowserNotif(title, body) {
+  try {
+    if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+      new Notification(title, { body });
+    }
+  } catch (e) {}
+}
+
 function addDogIntimacySteps(skinId, deltaSteps) {
   if (!skinId || deltaSteps <= 0) return false;
   ensureProfileV4(state);
-  const prevSteps = Number(state.dogSteps[skinId] || 0);
-  const target = getDogIntimacyTarget(skinId);
-  const nextSteps = prevSteps + deltaSteps;
-  state.dogSteps[skinId] = nextSteps;
+  const queue = getCleanWalkQueue(state);
+  const hadQueueBefore = queue.length > 0;
 
-  if (nextSteps >= target && !state.maxedDogs.includes(skinId)) {
-    state.maxedDogs.push(skinId);
-    const dogItem = SHOP_ITEMS.find(i => i.id === skinId);
-    const dogName = dogItem ? dogItem.name : skinId;
-    const honorBadgeId = HONOR_DOG_BADGE_MAP && HONOR_DOG_BADGE_MAP[skinId];
-    if (honorBadgeId) {
+  let curId = skinId;
+  let remaining = deltaSteps;
+  let autoSwitchedFromMaxed = null;
+  const maxedEvents = [];
+
+  // If currently equipped dog is already maxed and relay queue has unmaxed dogs, hand off immediately!
+  if (getDogIntimacyInfo(curId).maxed && queue.length > 0) {
+    curId = queue[0];
+    state.equippedSkin = curId;
+    autoSwitchedFromMaxed = curId;
+  }
+
+  let guard = 0;
+  while (remaining > 0 && curId && guard < 120) {
+    guard++;
+    const prevSteps = Number(state.dogSteps[curId] || 0);
+    const target = getDogIntimacyTarget(curId);
+    const alreadyMaxed = prevSteps >= target || state.maxedDogs.includes(curId);
+
+    if (alreadyMaxed) {
+      state.dogSteps[curId] = prevSteps + remaining;
+      remaining = 0;
+      break;
+    }
+
+    const needed = Math.max(0, target - prevSteps);
+    if (remaining < needed) {
+      state.dogSteps[curId] = prevSteps + remaining;
+      remaining = 0;
+      break;
+    }
+
+    // Reached MAX! Check if there is a next unmaxed dog waiting in the relay queue
+    const idxInQueue = queue.indexOf(curId);
+    if (idxInQueue >= 0) queue.splice(idxInQueue, 1);
+    const nextQueuedId = queue.find(id => id !== curId && !getDogIntimacyInfo(id).maxed) || null;
+    const overflow = remaining - needed;
+
+    if (nextQueuedId && overflow > 0) {
+      state.dogSteps[curId] = target;
+      remaining = overflow;
+    } else {
+      state.dogSteps[curId] = prevSteps + remaining;
+      remaining = 0;
+    }
+
+    if (!state.maxedDogs.includes(curId)) {
+      state.maxedDogs.push(curId);
+    }
+
+    let honorBadgeId = null;
+    if (typeof HONOR_DOG_BADGE_MAP !== 'undefined' && HONOR_DOG_BADGE_MAP[curId]) {
+      honorBadgeId = HONOR_DOG_BADGE_MAP[curId];
       if (!state.ownedBadges.includes(honorBadgeId)) {
         state.ownedBadges.push(honorBadgeId);
       }
-      const badgeObj = BADGE_ITEMS.find(b => b.id === honorBadgeId);
+    }
+
+    if (nextQueuedId) {
+      state.equippedSkin = nextQueuedId;
+    }
+
+    maxedEvents.push({
+      id: curId,
+      target,
+      honorBadgeId,
+      nextId: nextQueuedId,
+      overflowSteps: nextQueuedId ? overflow : 0,
+      queueFinished: hadQueueBefore && !nextQueuedId
+    });
+
+    if (nextQueuedId) {
+      curId = nextQueuedId;
+    } else {
+      break;
+    }
+  }
+
+  state.walkQueue = getCleanWalkQueue(state);
+
+  if (autoSwitchedFromMaxed && maxedEvents.length === 0) {
+    const nextItem = SHOP_ITEMS.find(i => i.id === autoSwitchedFromMaxed);
+    showToast('🐾', `散步接力已切換至「${nextItem ? nextItem.breed : autoSwitchedFromMaxed}」`, `本次 +${deltaSteps.toLocaleString()} 步全部計入新夥伴！`);
+  }
+
+  for (const ev of maxedEvents) {
+    const dogItem = SHOP_ITEMS.find(i => i.id === ev.id);
+    const dogName = dogItem ? dogItem.name : ev.id;
+    const nextItem = ev.nextId ? SHOP_ITEMS.find(i => i.id === ev.nextId) : null;
+    const nextName = nextItem ? nextItem.breed : '';
+
+    let relayNote = '';
+    if (ev.nextId) {
+      relayNote = ev.overflowSteps > 0
+        ? ` 🐾 散步接力已啟動：溢出的 ${ev.overflowSteps.toLocaleString()} 步自動轉給下一棒「${nextName}」，首頁已換上「${nextName}」陪走，完全不浪費！`
+        : ` 🐾 散步接力已自動換上「${nextName}」接續陪你散步！`;
+    } else if (ev.queueFinished) {
+      relayNote = ' 🎉 散步接力名單中的寶貝都已經滿級囉！快去「💖 收藏」勾選下一批新夥伴吧！';
+    } else {
+      relayNote = ' 記得去「💖 收藏」換下一隻小狗，或勾選「🐾 散步接力名單」讓之後多出的步數自動接力不浪費！';
+    }
+
+    if (ev.honorBadgeId) {
+      const badgeObj = BADGE_ITEMS.find(b => b.id === ev.honorBadgeId);
+      sendIntimacyBrowserNotif(`💖 ${dogName} 親密度滿級 MAX！`, `已解鎖專屬榮譽紀念徽章！${ev.nextId ? `已接力換上 ${nextName}。` : ''}`);
       enqueueCelebrationModal({
         pill: '💖 榮譽小寶貝・親密度 MAX 💖',
         title: `✨ ${dogName} 成為永遠的小寶貝！`,
-        subtitle: `累積陪伴走滿 ${target.toLocaleString()} 步！`,
-        imageSrc: BADGE_IMGS[honorBadgeId],
+        subtitle: `累積陪伴走滿 ${ev.target.toLocaleString()} 步！`,
+        imageSrc: BADGE_IMGS[ev.honorBadgeId],
         itemTitle: `🏅 解鎖專屬徽章「${badgeObj ? badgeObj.name : dogName}」`,
-        desc: `謝謝你一路牽著 ${dogName} 走過 ${target.toLocaleString()} 步！已解鎖專屬榮譽紀念徽章與成就（記得到成就館領取 +1,500 🌰 獎勵）！`,
+        desc: `謝謝你一路牽著 ${dogName} 走過 ${ev.target.toLocaleString()} 步！已解鎖專屬榮譽紀念徽章與成就（記得到成就館領取 +1,500 🌰 獎勵）！${relayNote}`,
         claimLabel: '💖 開心收下專屬徽章',
+        viewLabel: '🏅 立刻前往徽章櫃欣賞',
+        collectionTarget: 'badges',
         showBadgeCabinetBtn: true,
         sound: 'fanfare',
         confetti: true,
         extraConfetti: true
       });
     } else {
-      playTone('ach');
-      celebrateConfetti(true);
-      showToast('💖', `與「${dogName}」親密度達 MAX！`, `累積陪伴 ${target.toLocaleString()} 步 · 成為最佳散步摯友！`);
+      sendIntimacyBrowserNotif(`💖 ${dogName} 親密度滿級 MAX！`, `累積陪伴走滿 ${ev.target.toLocaleString()} 步！${ev.nextId ? `已自動接力給 ${nextName}。` : '快去換下一隻狗狗吧！'}`);
+      enqueueCelebrationModal({
+        pill: '💖 親密度達成 MAX 💖',
+        title: `🎉 與「${dogItem ? dogItem.breed : dogName}」成為摯友！`,
+        subtitle: `累積陪伴走滿 ${ev.target.toLocaleString()} 步！`,
+        imageSrc: SKIN_IMGS[ev.id],
+        itemTitle: `💖 ${dogName}・親密度滿級 MAX`,
+        desc: `太棒了！你已經和 ${dogName} 成為最親密的散步摯友！${relayNote}`,
+        claimLabel: ev.nextId ? `🐾 繼續牽著 ${nextName} 散步` : '💖 太棒了！',
+        viewLabel: ev.nextId ? '🐾 查看 / 調整接力名單' : '💖 去收藏換下一隻 / 設接力',
+        collectionTarget: 'dogs',
+        showBadgeCabinetBtn: true,
+        sound: 'ach',
+        confetti: true,
+        extraConfetti: false
+      });
     }
-    return true;
   }
-  return false;
+
+  return maxedEvents.length > 0;
+}
+
+function renderWalkQueuePanel() {
+  const panel = document.getElementById('walk-queue-panel');
+  if (!panel) return;
+  const queue = getCleanWalkQueue(state);
+  const activeId = getActiveSkinId();
+
+  panel.classList.remove('hidden');
+  panel.innerHTML = `
+    <div class="bg-white rounded-3xl p-4 shadow-card border-2 border-peach/45 space-y-2.5">
+      <div class="flex items-start justify-between gap-2 flex-wrap">
+        <div>
+          <div class="flex items-center gap-1.5">
+            <h3 class="text-sm font-black text-cocoa">🐾 散步接力名單（自動輪流遛狗）</h3>
+            ${queue.length > 0 ? `<span class="text-[10px] font-black bg-peachLight text-berry px-2 py-0.5 rounded-full">排隊中 ${queue.length} 隻</span>` : ''}
+          </div>
+          <p class="text-[11px] font-bold text-cocoaSoft mt-0.5">依序勾選未滿級的狗狗：前一位滿級時，多出來的步數會自動轉給下一位，完全不浪費！</p>
+        </div>
+        ${queue.length > 0 ? `<button id="btn-clear-walk-queue" type="button" class="text-[11px] font-extrabold text-cocoaSoft hover:text-berry bg-cream hover:bg-peachLight/60 px-2.5 py-1 rounded-xl border border-[#E7DAC9] transition shrink-0">清空名單</button>` : ''}
+      </div>
+      ${
+        queue.length === 0
+          ? `<div class="bg-cream/90 border border-dashed border-[#DFCBB2] rounded-2xl px-3 py-2.5 text-[11px] font-bold text-cocoaSoft text-center">
+              尚未設定接力名單 — 在下方狗狗卡片點「<strong>＋ 加入接力</strong>」即可依序排隊（例如 ① → ② → ③）！
+            </div>`
+          : `<div class="flex items-center gap-1.5 flex-wrap">
+              ${queue.map((id, idx) => {
+                const it = SHOP_ITEMS.find(s => s.id === id);
+                const isWalkingNow = id === activeId;
+                return `
+                  <div class="inline-flex items-center gap-1.5 pl-1.5 pr-2 py-1 rounded-2xl border ${isWalkingNow ? 'bg-peachLight/80 border-berry/50' : 'bg-cream border-[#E7DAC9]'}">
+                    <span class="text-[11px] font-black ${isWalkingNow ? 'text-berry' : 'text-royal'}">${formatQueueOrder(idx)}</span>
+                    <img src="${SKIN_IMGS[id]}" alt="${it ? it.breed : id}" class="w-6 h-6 object-contain rounded-lg bg-white p-0.5 border border-[#EFE3D3]" />
+                    <span class="text-[11px] font-black text-cocoa">${it ? it.breed : id}</span>
+                    ${idx > 0 ? `<button type="button" data-queue-up="${id}" title="往前移一位" class="text-[10px] font-black text-royal hover:bg-white rounded-full w-4 h-4 flex items-center justify-center">↑</button>` : ''}
+                    <button type="button" data-queue-remove="${id}" title="移出名單" class="text-[10px] font-black text-cocoaSoft hover:text-berry hover:bg-white rounded-full w-4 h-4 flex items-center justify-center">✕</button>
+                  </div>
+                  ${idx < queue.length - 1 ? `<span class="text-xs font-black text-cocoaSoft/60">→</span>` : ''}
+                `;
+              }).join('')}
+            </div>`
+      }
+    </div>`;
+
+  const clearBtn = panel.querySelector('#btn-clear-walk-queue');
+  if (clearBtn) clearBtn.addEventListener('click', clearWalkQueue);
+  panel.querySelectorAll('[data-queue-up]').forEach(btn => {
+    btn.addEventListener('click', () => moveWalkQueueDog(btn.dataset.queueUp, -1));
+  });
+  panel.querySelectorAll('[data-queue-remove]').forEach(btn => {
+    btn.addEventListener('click', () => toggleWalkQueueDog(btn.dataset.queueRemove));
+  });
 }
 
 function renderHomeIntimacyBar() {
@@ -620,8 +878,29 @@ function renderHomeIntimacyBar() {
   const dogItem = SHOP_ITEMS.find(i => i.id === skinId);
   const info = getDogIntimacyInfo(skinId);
   const hearts = info.maxed ? '💖💖💖💖💖' : ('💖'.repeat(info.level) + '🤍'.repeat(5 - info.level));
+  const queue = getCleanWalkQueue(state);
+  const nextQueuedIds = queue.filter(id => id !== skinId);
+  const hasOtherUnmaxed = SHOP_ITEMS.some(it => it.id !== skinId && isDogOwned(it.id) && !getDogIntimacyInfo(it.id).maxed);
+
+  let footerNoticeHtml = '';
+  if (nextQueuedIds.length > 0) {
+    const nextItem = SHOP_ITEMS.find(i => i.id === nextQueuedIds[0]);
+    const moreTxt = nextQueuedIds.length > 1 ? ` 等 ${nextQueuedIds.length} 隻排隊` : '';
+    footerNoticeHtml = `
+      <div class="flex items-center justify-between gap-2 pt-1 text-[10px] font-extrabold text-royal">
+        <span class="truncate">🐾 接力中：滿級後自動換 <strong>${nextItem ? nextItem.breed : nextQueuedIds[0]}</strong>${moreTxt}</span>
+        <button type="button" id="btn-home-manage-queue" class="shrink-0 bg-royalLight text-royal px-2 py-0.5 rounded-full hover:brightness-95 transition">管理接力</button>
+      </div>`;
+  } else if (info.maxed && hasOtherUnmaxed) {
+    footerNoticeHtml = `
+      <div class="flex items-center justify-between gap-2 pt-1 text-[10px] font-extrabold text-berry">
+        <span class="truncate">💖 親密度已滿！換隻狗狗或設接力不浪費步數</span>
+        <button type="button" id="btn-home-manage-queue" class="shrink-0 bg-peachLight text-berry border border-peach/60 px-2 py-0.5 rounded-full hover:brightness-95 transition">去換狗 →</button>
+      </div>`;
+  }
+
   box.innerHTML = `
-    <div class="px-4 sm:px-5 pb-3 pt-1 bg-white border-t border-[#F4EAE0] flex items-center justify-between gap-3">
+    <div class="px-4 sm:px-5 pb-3 pt-1.5 bg-white border-t border-[#F4EAE0] flex items-center justify-between gap-3">
       <div class="min-w-0 flex-1 space-y-1">
         <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
           <span class="text-cocoa truncate">${hearts} ${dogItem ? dogItem.breed : '小狗'}親密度 ${info.maxed ? '<span class="text-berry">MAX</span>' : `Lv.${info.level}`}</span>
@@ -630,8 +909,20 @@ function renderHomeIntimacyBar() {
         <div class="h-2 bg-creamDark rounded-full overflow-hidden">
           <div class="h-full ${info.maxed ? 'bg-gradient-to-r from-peach via-berry to-gold' : 'bg-gradient-to-r from-peach to-berry'} transition-all duration-500" style="width:${info.pct}%"></div>
         </div>
+        ${footerNoticeHtml}
       </div>
     </div>`;
+
+  const manageBtn = box.querySelector('#btn-home-manage-queue');
+  if (manageBtn) {
+    manageBtn.addEventListener('click', () => {
+      activeTab = 'collection';
+      collectionSection = 'dogs';
+      renderNav();
+      renderCollection();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 }
 
 // -------------------------------------------------------------------------
