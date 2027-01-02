@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.52';
+const APP_VERSION = 'V2.53';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;
@@ -260,7 +260,7 @@ const SHOP_ITEMS = [
   // 💖 榮譽小寶貝 (Exclusive: 阿Q, Yoyo & 小杜賓多多)
   { id: 'ah_q', group: 'small', breed: '貴賓阿Q', badge: 'honor', tier: '', rank: 0, name: '貴賓阿Q·鋪棉小背心', price: 1102, desc: '穿著米灰色鋪棉小背心、調皮舔著鼻子的雲朵毛小阿Q，專屬榮譽小寶貝！' },
   { id: 'yoyo', group: 'medium', breed: '柴犬Yoyo', badge: 'honor', tier: '', rank: 1, name: '柴犬Yoyo·荷葉花朵領圈', price: 1102, desc: '戴著奶油白緞面荷葉邊花朵頸圈與淡藍蝴蝶結、溫柔微笑的氣質淑女赤柴Yoyo！' },
-  { id: 'minpin', group: 'small', breed: '小杜賓多多', badge: 'honor', tier: '', rank: 2, name: '小杜賓多多·金鈴紅結項圈', price: 1102, desc: '有著招牌大立耳、暖紅棕亮毛與可愛小短尾，戴著黃色金鈴鐺與小紅蝴蝶結，最疼愛的小妹妹多多！' },
+  { id: 'minpin', group: 'small', breed: '小杜賓多多', badge: 'honor', tier: '', rank: 2, name: '小杜賓多多·黃領金鈴', price: 1102, desc: '有著招牌大立耳、暖紅棕亮毛與可愛小短尾，戴著黃色項圈與閃亮小金鈴鐺，最疼愛的小妹妹多多！' },
 
   // 👑 小小班長 (S Tier)
   { id: 'border_collie', group: 'large', breed: '邊境牧羊犬', badge: 'monitor', tier: 'S', rank: 1, name: '邊境牧羊犬·雛菊項圈', price: 1098, desc: '智商第1名！黑白經典毛色戴著小雛菊花圈，聰明伶俐' },
