@@ -1,0 +1,61 @@
+body {
+  background-color: #FFF9F0;
+  color: #4A3B32;
+  font-family: 'Nunito', 'Noto Sans TC', system-ui, sans-serif;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(125, 168, 123, 0.10) 0%, transparent 32%),
+    radial-gradient(circle at 88% 82%, rgba(245, 176, 150, 0.14) 0%, transparent 35%);
+  min-height: 100vh;
+}
+
+@keyframes dogBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+@keyframes dogWalk {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-9px) rotate(3deg); }
+}
+@keyframes tailWag {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes blinkEyes {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@keyframes wingFlap {
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.86) translateY(-2px); }
+}
+@keyframes popIn {
+  0% { transform: scale(0.93) translateY(8px); opacity: 0; }
+  100% { transform: scale(1) translateY(0); opacity: 1; }
+}
+@keyframes toastSlide {
+  0% { transform: translateY(-20px) scale(0.95); opacity: 0; }
+  12% { transform: translateY(0) scale(1); opacity: 1; }
+  88% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-16px) scale(0.95); opacity: 0; }
+}
+
+.dog-idle { animation: dogBounce 3s ease-in-out infinite; }
+.dog-walk { animation: dogWalk 0.45s ease-in-out infinite; }
+.dog-tail { transform-origin: 58px 118px; animation: tailWag 0.65s ease-in-out infinite; }
+.dog-eyes { transform-origin: 100px 76px; animation: blinkEyes 4.6s infinite; }
+.wing-anim { transform-origin: 100px 104px; animation: wingFlap 1.8s ease-in-out infinite; }
+.pop-in { animation: popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+.toast-anim { animation: toastSlide 3.4s ease forwards; }
+
+.press-btn { transition: transform 0.1s ease, box-shadow 0.1s ease; }
+.press-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 0 #476A45; }
+.press-btn-gold:active { transform: translateY(2px); box-shadow: 0 2px 0 0 #C99728; }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+.ring-track { stroke: #EFE5D8; }
+.ring-fill {
+  transition: stroke-dashoffset 0.7s cubic-bezier(0.34, 1.56, 0.64, 1);
+  stroke-linecap: round;
+}

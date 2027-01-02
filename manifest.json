@@ -1,0 +1,16 @@
+{
+  "name": "步步小狗村",
+  "short_name": "步步小狗村",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFF8EE",
+  "theme_color": "#8CC49E",
+  "icons": [
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
