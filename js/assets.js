@@ -97,6 +97,7 @@ const SKIN_IMGS = {
 };
 
 const BADGE_IMGS = {
+  "badge_2027_taipei101": "./assets/badges/badge_2027_taipei101.webp",
   "badge_ahq_yoyo": "./assets/badges/badge_ahq_yoyo.webp",
   "badge_sakura": "./assets/badges/badge_sakura.webp",
   "badge_camping": "./assets/badges/badge_camping.webp",

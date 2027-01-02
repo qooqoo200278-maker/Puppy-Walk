@@ -50,7 +50,9 @@ function defaultProfileData(name, breed) {
     lastReminderDate: null,
     ownedBadges: [],
     claimedCoopWeeks: [],
+    claimedCoopStages: [],
     claimedPkWeeks: [],
+    awardedEventBadges: [],
     outboxCheers: [],
     seenCheerIds: [],
     cheerSendDate: '',
@@ -102,7 +104,9 @@ function ensureProfileV4(p) {
   if (!Array.isArray(p.ownedItems)) p.ownedItems = [];
   if (!Array.isArray(p.ownedBadges)) p.ownedBadges = [];
   if (!Array.isArray(p.claimedCoopWeeks)) p.claimedCoopWeeks = [];
+  if (!Array.isArray(p.claimedCoopStages)) p.claimedCoopStages = [];
   if (!Array.isArray(p.claimedPkWeeks)) p.claimedPkWeeks = [];
+  if (!Array.isArray(p.awardedEventBadges)) p.awardedEventBadges = [];
   if (!Array.isArray(p.outboxCheers)) p.outboxCheers = [];
   if (!Array.isArray(p.seenCheerIds)) p.seenCheerIds = [];
   if (typeof p.cheerSendDate !== 'string') p.cheerSendDate = '';
@@ -150,6 +154,7 @@ function switchProfile(id) {
   document.getElementById('profile-modal').classList.add('hidden');
   showToast(id === 'golden' ? '🐶' : '🤍', `已切換至「${state.name}」`, '進度各自獨立儲存！');
   renderAll();
+  check2027CommemorativeBadge();
 }
 
 
@@ -637,6 +642,7 @@ function openBadgeModal(badgeId) {
   const b = BADGE_ITEMS.find(x => x.id === badgeId);
   if (!b) return;
   const owned = (state.ownedBadges || []).includes(b.id);
+  const priceLabel = b.exclusive ? '✨ 2027 年度登入限定頒發（非賣品）' : `售價：🌰 ${b.price.toLocaleString()}`;
   document.getElementById('detail-modal-content').innerHTML = `
     <span class="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${b.tagCls}">${b.tag}</span>
     <div class="w-48 h-48 mx-auto rounded-3xl bg-cream border-2 border-[#EFE3D3] flex items-center justify-center p-3 shadow-inner">
@@ -645,7 +651,7 @@ function openBadgeModal(badgeId) {
     <h3 class="text-lg font-black text-cocoa">${b.name}</h3>
     <p class="text-xs font-bold text-cocoaSoft leading-relaxed px-2">${b.desc}</p>
     <div class="text-[11px] font-extrabold ${owned ? 'text-sageDark bg-sageLight' : 'text-cocoa bg-goldLight'} py-2 rounded-xl">
-      ${owned ? '✅ 已收藏在你的徽章櫃' : `售價：🌰 ${b.price.toLocaleString()}`}
+      ${owned ? '✅ 已收藏在你的徽章櫃' : priceLabel}
     </div>`;
   document.getElementById('detail-modal').classList.remove('hidden');
 }
@@ -668,7 +674,7 @@ function openPostcardModal(regionId, unlocked) {
 
 function buyBadge(id) {
   const b = BADGE_ITEMS.find(x => x.id === id);
-  if (!b || (state.ownedBadges || []).includes(id)) return;
+  if (!b || b.exclusive || b.price <= 0 || (state.ownedBadges || []).includes(id)) return;
   if (state.coins < b.price) {
     showToast('🌰', '橡果還不夠喔', `還差 ${(b.price - state.coins).toLocaleString()} 顆，繼續散步存錢吧！`);
     return;
@@ -693,8 +699,9 @@ function renderShop() {
 
   const btnDogs = document.getElementById('btn-shop-dogs');
   const btnBadges = document.getElementById('btn-shop-badges');
+  const shopBadgesAll = BADGE_ITEMS.filter(b => !b.exclusive && b.price > 0);
   const unownedDogsCount = SHOP_ITEMS.filter(i => i.price > 0 && !(state.ownedItems || []).includes(i.id)).length;
-  const unownedBadgesCount = BADGE_ITEMS.filter(b => !(state.ownedBadges || []).includes(b.id)).length;
+  const unownedBadgesCount = shopBadgesAll.filter(b => !(state.ownedBadges || []).includes(b.id)).length;
   btnDogs.className = `flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition ${shopSection === 'dogs' ? 'bg-sageDark text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
   btnDogs.textContent = `🐶 可愛狗狗（剩 ${unownedDogsCount}）`;
   btnBadges.className = `flex-1 py-2 px-3 rounded-xl text-xs font-extrabold transition ${shopSection === 'badges' ? 'bg-royal text-white shadow-sm' : 'text-cocoaSoft hover:bg-creamDark'}`;
@@ -705,7 +712,7 @@ function renderShop() {
 
   if (shopSection === 'badges') {
     filterBar.innerHTML = `<span class="text-[11px] font-extrabold text-cocoaSoft px-1">精雕琺瑯與刺繡徽章 · 點圖片可放大欣賞</span>`;
-    const badges = BADGE_ITEMS.filter(b => shopShowOwned || !(state.ownedBadges || []).includes(b.id));
+    const badges = shopBadgesAll.filter(b => shopShowOwned || !(state.ownedBadges || []).includes(b.id));
     if (badges.length === 0) {
       grid.innerHTML = `<div class="col-span-full bg-white rounded-3xl p-8 text-center border border-[#EDE1D1] space-y-2">
         <div class="text-3xl">🏅</div>
@@ -959,23 +966,32 @@ function renderSettings() {
     const dStr = addDaysStr(today, i);
     days.push({ date: dStr, label: i === 0 ? '今天' : `${Number(dStr.slice(5, 7))}/${Number(dStr.slice(8, 10))}`, steps: Number(state.stepsByDate[dStr] || 0) });
   }
-  const maxVal = Math.max(state.dailyGoal * 1.25, ...days.map(d => d.steps), 1000);
-  const goalBottomPct = Math.min(92, (state.dailyGoal / maxVal) * 100);
-  document.getElementById('chart-goal-line').style.bottom = `calc(${goalBottomPct}% + 22px)`;
+  const peakSteps = Math.max(...days.map(d => d.steps), 0);
+  const maxVal = Math.max(state.dailyGoal * 1.25, peakSteps * 1.12, 1000);
+  const goalBottomPct = Math.min(96, Math.max(4, (state.dailyGoal / maxVal) * 100));
+  document.getElementById('chart-goal-line').style.bottom = `${goalBottomPct.toFixed(2)}%`;
   document.getElementById('chart-goal-label').textContent = state.dailyGoal.toLocaleString();
 
   document.getElementById('weekly-chart').innerHTML = days.map(d => {
-    const hPct = Math.max(2, Math.round((d.steps / maxVal) * 100));
+    const rawPct = d.steps > 0 ? Math.min(100, (d.steps / maxVal) * 100) : 0;
+    const hPct = d.steps > 0 ? Math.max(2, rawPct) : 0;
     const hit = d.steps >= state.dailyGoal;
+    const valTxt = d.steps > 0 ? (d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps) : '';
     return `
-      <div class="flex-1 h-full flex flex-col items-center justify-end gap-1 min-w-0">
-        <span class="text-[9px] font-bold text-cocoaSoft truncate">${d.steps > 0 ? (d.steps >= 1000 ? `${(d.steps / 1000).toFixed(1)}k` : d.steps) : ''}</span>
-        <div class="w-full max-w-[36px] flex-1 flex items-end">
-          <div class="w-full rounded-t-xl transition-all duration-500 ${hit ? 'bg-gold' : 'bg-sage/85'}" style="height: ${d.steps > 0 ? hPct : 3}%"></div>
+      <div class="flex-1 h-full flex flex-col items-center justify-end min-w-0">
+        <div class="relative w-full max-w-[36px] h-full flex items-end justify-center">
+          ${valTxt ? `<span class="absolute left-1/2 -translate-x-1/2 text-[9px] font-bold ${hit ? 'text-[#9E6E0C]' : 'text-cocoaSoft'} whitespace-nowrap pointer-events-none" style="bottom: calc(${hPct.toFixed(2)}% + 3px)">${valTxt}</span>` : ''}
+          <div class="w-full rounded-t-xl transition-all duration-500 ${hit ? 'bg-gold' : 'bg-sage/85'}" style="${d.steps > 0 ? `height: ${hPct.toFixed(2)}%` : 'height: 3px'}"></div>
         </div>
-        <span class="text-[10px] font-extrabold ${d.label === '今天' ? 'text-sageDark' : 'text-cocoaSoft'}">${d.label}</span>
       </div>`;
   }).join('');
+
+  const labelsEl = document.getElementById('weekly-chart-labels');
+  if (labelsEl) {
+    labelsEl.innerHTML = days.map(d => `
+      <span class="flex-1 text-center text-[10px] font-extrabold truncate ${d.label === '今天' ? 'text-sageDark' : 'text-cocoaSoft'}">${d.label}</span>
+    `).join('');
+  }
 
   const historyBox = document.getElementById('history-list');
   const entries = Object.entries(state.stepsByDate).sort((a, b) => b[0].localeCompare(a[0]));
@@ -1081,12 +1097,32 @@ function bindEvents() {
   document.getElementById('btn-col-dogs').addEventListener('click', () => { collectionSection = 'dogs'; renderCollection(); });
   document.getElementById('btn-col-badges').addEventListener('click', () => { collectionSection = 'badges'; renderCollection(); });
   document.getElementById('btn-col-postcards').addEventListener('click', () => { collectionSection = 'postcards'; renderCollection(); });
-  document.getElementById('btn-claim-coop').addEventListener('click', claimCoopReward);
   document.getElementById('btn-claim-incoming-cheer').addEventListener('click', claimIncomingCheer);
   document.getElementById('detail-modal-close').addEventListener('click', () => document.getElementById('detail-modal').classList.add('hidden'));
   document.getElementById('detail-modal').addEventListener('click', e => {
     if (e.target.id === 'detail-modal') document.getElementById('detail-modal').classList.add('hidden');
   });
+  const closeEventBadgeModal = (goCollection = false) => {
+    const modal = document.getElementById('event-badge-modal');
+    if (modal) modal.classList.add('hidden');
+    playTone('fanfare');
+    celebrateConfetti(true);
+    if (goCollection) {
+      activeTab = 'collection';
+      collectionSection = 'badges';
+      renderNav();
+      renderCollection();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      showToast('🏅', '已收藏「2027 新年限定紀念徽章」！', '隨時可在「💖 收藏 → 紀念徽章」放大欣賞');
+    }
+  };
+  const btnEvClaim = document.getElementById('btn-event-badge-claim');
+  if (btnEvClaim) btnEvClaim.addEventListener('click', () => closeEventBadgeModal(false));
+  const btnEvView = document.getElementById('btn-event-badge-view');
+  if (btnEvView) btnEvView.addEventListener('click', () => closeEventBadgeModal(true));
+  const btnEvSparkle = document.getElementById('btn-event-badge-sparkle');
+  if (btnEvSparkle) btnEvSparkle.addEventListener('click', () => { playTone('fanfare'); celebrateConfetti(true); });
   document.getElementById('btn-pk-save-room').addEventListener('click', () => {
     const val = document.getElementById('pk-room-input').value.trim();
     if (!val) { showToast('⚠️', '請輸入房間代碼'); return; }
@@ -1281,6 +1317,7 @@ async function cloudRestoreFullProfile() {
     saveState();
     renderAll();
     showToast('✅', '已從雲端還原完整存檔！', dtLabel);
+    check2027CommemorativeBadge();
   } catch (e) {
     showToast('⚠️', '雲端還原失敗', String(e.message || e));
   }
@@ -1300,6 +1337,30 @@ if (btnCloudRes) btnCloudRes.addEventListener('click', cloudRestoreFullProfile);
   });
 }
 
+function check2027CommemorativeBadge() {
+  ensureProfileV4(state);
+  const badgeId = 'badge_2027_taipei101';
+  const year = new Date().getFullYear();
+  if (year !== 2027) return false;
+  if (state.awardedEventBadges.includes(badgeId)) return false;
+  if (!state.ownedBadges.includes(badgeId)) {
+    state.ownedBadges.push(badgeId);
+  }
+  state.awardedEventBadges.push(badgeId);
+  checkNewAchievements();
+  saveState();
+  renderAll();
+  const modal = document.getElementById('event-badge-modal');
+  const greet = document.getElementById('event-badge-player-greeting');
+  if (greet) greet.textContent = `專屬頒發給在 2027 年度登入的「${state.name}」✨`;
+  if (modal) modal.classList.remove('hidden');
+  playTone('fanfare');
+  celebrateConfetti(true);
+  setTimeout(() => celebrateConfetti(true), 420);
+  return true;
+}
+
 try { bindEvents(); } catch (e) { console.error('[PuppyWalk] bindEvents error:', e); }
 try { renderAll(); } catch (e) { console.error('[PuppyWalk] renderAll error:', e); }
+try { check2027CommemorativeBadge(); } catch (e) { console.error('[PuppyWalk] check2027CommemorativeBadge error:', e); }
 setInterval(checkDailyReminder, 60000);

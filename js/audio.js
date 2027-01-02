@@ -6,6 +6,42 @@ function playTone(type) {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume();
     const now = audioCtx.currentTime;
+    if (type === 'ach') {
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.08);
+        g.gain.setValueAtTime(0.09, now + i * 0.08);
+        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.36);
+      });
+      return;
+    }
+    if (type === 'fanfare') {
+      // Celebratory New Year sparkle fanfare (C5 -> E5 -> G5 -> C6 -> E6 -> G6 chord shimmer)
+      const notes = [
+        { f: 523.25, t: 0.00, d: 0.24, v: 0.11, w: 'triangle' },
+        { f: 659.25, t: 0.09, d: 0.24, v: 0.11, w: 'triangle' },
+        { f: 783.99, t: 0.18, d: 0.26, v: 0.12, w: 'triangle' },
+        { f: 1046.50, t: 0.28, d: 0.55, v: 0.13, w: 'triangle' },
+        { f: 1318.51, t: 0.36, d: 0.55, v: 0.10, w: 'sine' },
+        { f: 1567.98, t: 0.44, d: 0.65, v: 0.09, w: 'sine' }
+      ];
+      notes.forEach(n => {
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = n.w;
+        o.frequency.setValueAtTime(n.f, now + n.t);
+        g.gain.setValueAtTime(0.001, now + n.t);
+        g.gain.linearRampToValueAtTime(n.v, now + n.t + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + n.t + n.d);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(now + n.t);
+        o.stop(now + n.t + n.d + 0.02);
+      });
+      return;
+    }
     const osc = audioCtx.createOscillator();
     const gain = audioCtx.createGain();
     osc.connect(gain); gain.connect(audioCtx.destination);
@@ -23,16 +59,6 @@ function playTone(type) {
       gain.gain.setValueAtTime(0.09, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
       osc.start(now); osc.stop(now + 0.26);
-    } else if (type === 'ach') {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-        const o = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        o.type = 'triangle'; o.frequency.setValueAtTime(freq, now + i * 0.08);
-        g.gain.setValueAtTime(0.09, now + i * 0.08);
-        g.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.35);
-        o.connect(g); g.connect(audioCtx.destination);
-        o.start(now + i * 0.08); o.stop(now + i * 0.08 + 0.36);
-      });
     } else if (type === 'pet') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(440, now);

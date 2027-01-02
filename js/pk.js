@@ -387,44 +387,80 @@ function renderPK() {
     cheerBanner.classList.add('hidden');
   }
 
-  // Co-op 100,000 Weekly Combined Goal
+  // Co-op 3-Stage Weekly Combined Goal (100k: +2000, 125k: +1500, 150k: +1500)
   const combinedWeekly = players.reduce((acc, p) => acc + Number(p.weeklySteps || 0), 0);
-  const coopPct = Math.min(100, Math.round((combinedWeekly / COOP_WEEKLY_TARGET) * 100));
+  const maxCoopTarget = COOP_WEEKLY_STAGES[COOP_WEEKLY_STAGES.length - 1].target;
+  const coopPct = Math.min(100, Math.round((combinedWeekly / maxCoopTarget) * 100));
   const currentWeekKey = weekDates[0];
-  const coopClaimed = (state.claimedCoopWeeks || []).includes(currentWeekKey);
-  document.getElementById('coop-goal-badge').textContent = coopClaimed ? '本週已領獎 ✅' : `${coopPct}%`;
+  const claimedCount = COOP_WEEKLY_STAGES.filter(st => isCoopStageClaimed(currentWeekKey, st.id)).length;
+  const nextStage = COOP_WEEKLY_STAGES.find(st => combinedWeekly < st.target) || null;
+  document.getElementById('coop-goal-badge').textContent = claimedCount === COOP_WEEKLY_STAGES.length
+    ? '全階段已領獎 ✅'
+    : `已領 ${claimedCount}/${COOP_WEEKLY_STAGES.length} 階段`;
   const coopBox = document.getElementById('coop-track-box');
   const dogA = players[0];
   const dogB = players[1] || null;
   const pinLeft = Math.max(4, Math.min(92, coopPct));
+  const milestoneTicksHtml = COOP_WEEKLY_STAGES.map(st => {
+    const pct = Math.min(100, (st.target / maxCoopTarget) * 100);
+    const reached = combinedWeekly >= st.target;
+    return `<div class="absolute top-0 bottom-0 w-0.5 ${reached ? 'bg-white/90' : 'bg-[#D6C5B0]'}" style="left:${pct}%" title="${st.label}"></div>`;
+  }).join('');
   coopBox.innerHTML = `
-    <div class="flex justify-between text-[11px] font-black text-cocoa">
-      <span>合力步數：${combinedWeekly.toLocaleString()} / ${COOP_WEEKLY_TARGET.toLocaleString()} 步</span>
-      <span>${combinedWeekly >= COOP_WEEKLY_TARGET ? '🎉 達標！' : `還差 ${(COOP_WEEKLY_TARGET - combinedWeekly).toLocaleString()} 步`}</span>
+    <div class="flex justify-between text-[11px] font-black text-cocoa flex-wrap gap-1">
+      <span>合力步數：${combinedWeekly.toLocaleString()} / ${maxCoopTarget.toLocaleString()} 步</span>
+      <span>${nextStage ? `距 ${nextStage.label} 還差 ${(nextStage.target - combinedWeekly).toLocaleString()} 步` : '🎉 三階段全制霸！'}</span>
     </div>
     <div class="relative pt-7 pb-1">
       <div class="absolute top-0 flex -space-x-2 transition-all duration-700" style="left: calc(${pinLeft}% - 18px);">
         <div class="w-8 h-8 rounded-full bg-white border-2 border-sageDark overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogA.equippedSkin] ? dogA.equippedSkin : 'classic_golden', true)}</div>
         ${dogB ? `<div class="w-8 h-8 rounded-full bg-white border-2 border-peach overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogB.equippedSkin] ? dogB.equippedSkin : 'classic_white', true)}</div>` : ''}
       </div>
-      <div class="h-4 bg-creamDark rounded-full overflow-hidden border border-[#E6D7C3]">
+      <div class="relative h-4 bg-creamDark rounded-full overflow-hidden border border-[#E6D7C3]">
         <div class="h-full bg-gradient-to-r from-sage via-gold to-peach transition-all duration-700" style="width:${coopPct}%"></div>
+        ${milestoneTicksHtml}
       </div>
     </div>`;
-  const claimCoopBtn = document.getElementById('btn-claim-coop');
-  claimCoopBtn.textContent = `🎁 領取本週合作獎勵（+${COOP_WEEKLY_REWARD.toLocaleString()} 🌰）`;
-  if (combinedWeekly >= COOP_WEEKLY_TARGET && !coopClaimed) {
-    claimCoopBtn.classList.remove('hidden');
-  } else {
-    claimCoopBtn.classList.add('hidden');
+
+  const stagesGrid = document.getElementById('coop-stages-grid');
+  if (stagesGrid) {
+    stagesGrid.innerHTML = COOP_WEEKLY_STAGES.map((st, idx) => {
+      const reached = combinedWeekly >= st.target;
+      const claimed = isCoopStageClaimed(currentWeekKey, st.id);
+      const canClaim = reached && !claimed;
+      const rem = Math.max(0, st.target - combinedWeekly);
+      return `
+        <div class="rounded-2xl p-2.5 border-2 text-center flex flex-col justify-between gap-2 transition ${
+          claimed
+            ? 'bg-sageLight/55 border-sage/50'
+            : (canClaim ? 'bg-goldLight/90 border-gold shadow-sm' : 'bg-white/90 border-[#EAE0D2]')
+        }">
+          <div>
+            <div class="text-base leading-none">${st.icon}</div>
+            <div class="text-[11px] font-black text-cocoa mt-1">階段 ${idx + 1}</div>
+            <div class="text-[10px] font-extrabold text-cocoaSoft">${st.label}</div>
+            <div class="text-xs font-black text-[#9E6E0C] mt-0.5">+${st.reward.toLocaleString()} 🌰</div>
+          </div>
+          ${claimed
+            ? `<div class="text-[10px] font-extrabold text-sageDark bg-white/80 rounded-xl py-1.5">✅ 已領取</div>`
+            : (canClaim
+                ? `<button type="button" data-claim-coop-stage="${st.id}" class="w-full press-btn-gold bg-gold hover:brightness-95 text-cocoa font-black text-[11px] py-1.5 rounded-xl shadow-btnGold transition">🎁 領取</button>`
+                : `<div class="text-[10px] font-bold text-cocoaSoft/80 bg-cream rounded-xl py-1.5 px-1">差 ${(rem / 1000).toFixed(1)}k</div>`
+              )
+          }
+        </div>`;
+    }).join('');
+    stagesGrid.querySelectorAll('[data-claim-coop-stage]').forEach(btn => {
+      btn.addEventListener('click', () => claimCoopStage(btn.dataset.claimCoopStage));
+    });
   }
 
-  // Daily Cheers Buttons & Feed (Send capped at CHEER_DAILY_SEND_CAP per day)
+  // Daily Cheers Buttons & Feed (Send capped at CHEER_DAILY_SEND_CAP per day, +10 acorns each!)
   const todayKey = getTodayStr();
   const sentToday = getCheerSendCountToday();
   const sendLimitReached = sentToday >= CHEER_DAILY_SEND_CAP;
   const usedToday = state.cheerRewardDate === todayKey ? (state.cheerRewardCountToday || 0) : 0;
-  document.getElementById('cheer-daily-count').textContent = `今日打氣 ${sentToday}/${CHEER_DAILY_SEND_CAP} · 已領 ${usedToday}/${CHEER_DAILY_REWARD_CAP}`;
+  document.getElementById('cheer-daily-count').textContent = `今日打氣 ${sentToday}/${CHEER_DAILY_SEND_CAP} · 收禮 ${usedToday}/${CHEER_DAILY_REWARD_CAP}`;
   const cheerLimitNote = document.getElementById('cheer-limit-note');
   if (cheerLimitNote) {
     cheerLimitNote.classList.toggle('hidden', !sendLimitReached);
@@ -438,6 +474,7 @@ function renderPK() {
     }">
       <div class="text-xl">${st.emoji}</div>
       <div class="text-[11px] font-black text-cocoa mt-0.5">${st.label}</div>
+      ${sendLimitReached ? '' : `<div class="text-[10px] font-extrabold text-[#9E6E0C] mt-0.5">+${CHEER_SEND_REWARD_ACORNS} 🌰</div>`}
     </button>`).join('');
   cheerGrid.querySelectorAll('[data-send-cheer]').forEach(btn => {
     btn.addEventListener('click', () => sendCheerToPartner(btn.dataset.sendCheer));
@@ -527,6 +564,14 @@ function renderPK() {
   }).join('');
 }
 
+function isCoopStageClaimed(weekKey, stageId) {
+  const stageKey = `${weekKey}_${stageId}`;
+  if ((state.claimedCoopStages || []).includes(stageKey)) return true;
+  // Backward compatibility: legacy claimedCoopWeeks counts as Stage 1 (100k) already claimed
+  if (stageId === 's1' && (state.claimedCoopWeeks || []).includes(weekKey)) return true;
+  return false;
+}
+
 function getCheerSendCountToday() {
   const todayKey = getTodayStr();
   return state.cheerSendDate === todayKey ? (state.cheerSendCountToday || 0) : 0;
@@ -556,6 +601,7 @@ function sendCheerToPartner(type) {
     return;
   }
   state.cheerSendCountToday++;
+  state.coins += CHEER_SEND_REWARD_ACORNS;
   const entry = {
     id: `${rootStore.activeProfileId}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: st.type,
@@ -567,12 +613,12 @@ function sendCheerToPartner(type) {
   state.outboxCheers.push(entry);
   if (state.outboxCheers.length > 12) state.outboxCheers = state.outboxCheers.slice(-12);
   state.totalCheersSent = (state.totalCheersSent || 0) + 1;
-  playTone('pet'); celebrateConfetti(false);
+  playTone('coin'); celebrateConfetti(false);
   const remaining = Math.max(0, CHEER_DAILY_SEND_CAP - state.cheerSendCountToday);
   const sub = remaining > 0
-    ? `今日還可打氣 ${remaining} 次 · 夥伴打開 App 就會收到打氣泡泡喔～`
-    : '今日 3 次打氣已全部送出囉～';
-  showToast(st.emoji, `已送出「${st.label}」！`, sub);
+    ? `今日還可打氣 ${remaining} 次 · 夥伴收到也能領 +${CHEER_REWARD_ACORNS} 🌰！`
+    : '今日 3 次打氣獎勵已全部領完囉～';
+  showToast(st.emoji, `送出「${st.label}」+${CHEER_SEND_REWARD_ACORNS} 🌰！`, sub);
   checkNewAchievements();
   saveState();
   renderAll();
@@ -601,14 +647,25 @@ function claimIncomingCheer() {
   saveState(); renderAll();
 }
 
-function claimCoopReward() {
-  const weekKey = getCurrentWeekDates()[0];
+function claimCoopStage(stageId) {
+  const stage = COOP_WEEKLY_STAGES.find(st => st.id === stageId);
+  if (!stage) return;
   ensureProfileV4(state);
-  if (state.claimedCoopWeeks.includes(weekKey)) return;
-  state.claimedCoopWeeks.push(weekKey);
-  state.coins += COOP_WEEKLY_REWARD;
+  const weekKey = getCurrentWeekDates()[0];
+  if (isCoopStageClaimed(weekKey, stage.id)) return;
+  const { players } = getMergedPkPlayers();
+  const combinedWeekly = players.reduce((acc, p) => acc + Number(p.weeklySteps || 0), 0);
+  if (combinedWeekly < stage.target) {
+    showToast('🐾', `還差 ${(stage.target - combinedWeekly).toLocaleString()} 步才達標喔！`);
+    return;
+  }
+  state.claimedCoopStages.push(`${weekKey}_${stage.id}`);
+  if (!state.claimedCoopWeeks.includes(weekKey)) {
+    state.claimedCoopWeeks.push(weekKey);
+  }
+  state.coins += stage.reward;
   playTone('ach'); celebrateConfetti(true);
-  showToast('🎉', `領取合作獎勵 +${COOP_WEEKLY_REWARD.toLocaleString()} 🌰！`, '兩個人一起散步真的太棒啦～');
+  showToast('🎉', `領取合作階段獎勵（${stage.label}）+${stage.reward.toLocaleString()} 🌰！`, '兩個人一起散步真的太棒啦～');
   checkNewAchievements();
   saveState(); renderAll();
 }

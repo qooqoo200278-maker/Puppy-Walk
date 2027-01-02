@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.46';
+const APP_VERSION = 'V2.47';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;
@@ -6,7 +6,7 @@ const STEP_TO_KCAL = 0.036;
 const TABS = [
   { id: 'home', icon: '🌿', label: '冒險' },
   { id: 'achievements', icon: '🏆', label: '成就' },
-  { id: 'pk', icon: '⚔️', label: 'PK' },
+  { id: 'pk', icon: '🤝', label: '互動' },
   { id: 'shop', icon: '🛍️', label: '商城' },
   { id: 'collection', icon: '💖', label: '收藏' },
   { id: 'settings', icon: '⚙️', label: '設定' }
@@ -75,6 +75,7 @@ const BASE_KINGDOM_MAX = ALL_STOPS[ALL_STOPS.length - 1].steps; // 1,500,000
 
 
 const BADGE_ITEMS = [
+  { id: 'badge_2027_taipei101', name: '2027 新年限定紀念徽章', price: 0, exclusive: true, tag: '2027 登入限定', tagCls: 'bg-goldLight text-[#9E5B08] border border-gold/70', desc: '以台北 101 璀璨跨年煙火為背景、中央鑲嵌金色 2027 的精雕紀念徽章，專屬頒發給在 2027 年度登入步步小狗村的散步旅人！' },
   { id: 'badge_ahq_yoyo', name: '阿Q＆Yoyo 牽手紀念章', price: 6800, tag: '情侶限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '刻著貴賓阿Q與柴犬Yoyo並肩微笑的愛心琺瑯章，紀念兩個人與毛孩一起走過的每一段溫柔日子。' },
   { id: 'badge_sakura', name: '春日櫻花鳥居徽章', price: 5600, tag: '風景收藏', tagCls: 'bg-[#FDECEF] text-[#B84A6A]', desc: '微風吹落粉紅花瓣，戴著紅圍巾的小狗走過木造鳥居，把春天散步最柔軟的風景別在收藏櫃裡。' },
   { id: 'badge_camping', name: '星空帳篷露營布章', price: 5800, tag: '刺繡款', tagCls: 'bg-royalLight text-royal', desc: '精緻刺繡邊框的夜空小帳篷，陪著睡著的小狗在星星與營燈下做個甜美的散步夢。' },
@@ -160,11 +161,16 @@ const WORLD_TOUR_REGIONS = [
 ];
 const WORLD_TOUR_LAP_STEPS = 2100000; // 450k + 500k + 550k + 600k
 
-const COOP_WEEKLY_TARGET = 100000;
-const COOP_WEEKLY_REWARD = 5000;
+const COOP_WEEKLY_STAGES = [
+  { id: 's1', target: 100000, reward: 2000, icon: '🥉', label: '10萬步' },
+  { id: 's2', target: 125000, reward: 1500, icon: '🥈', label: '12.5萬步' },
+  { id: 's3', target: 150000, reward: 1500, icon: '🥇', label: '15萬步' }
+];
+const COOP_WEEKLY_TARGET = COOP_WEEKLY_STAGES[COOP_WEEKLY_STAGES.length - 1].target;
 const PK_WEEKLY_WINNER_REWARD = 1000;
 const PK_WEEKLY_RUNNERUP_REWARD = 800;
 const CHEER_DAILY_SEND_CAP = 3;
+const CHEER_SEND_REWARD_ACORNS = 10;
 const CHEER_DAILY_REWARD_CAP = 3;
 const CHEER_REWARD_ACORNS = 10;
 const CHEER_STICKERS = [
@@ -423,7 +429,7 @@ const ACHIEVEMENTS = [
   { id: 'b_3', cat: 'fun', rarity: 'epic', icon: '🎖️', title: '小小徽章展示櫃', desc: '在商城收藏 3 枚紀念徽章', target: 3, reward: 350, metric: 'badgeCount' },
   { id: 'b_6', cat: 'fun', rarity: 'legend', icon: '💎', title: '閃亮亮徽章收藏家', desc: '在商城收藏 6 枚紀念徽章', target: 6, reward: 700, metric: 'badgeCount' },
   { id: 'b_10', cat: 'fun', rarity: 'mythic', icon: '👑', title: '紀念徽章全制霸', desc: '收集全部 10 枚精緻紀念徽章', target: 10, reward: 1500, metric: 'badgeCount' },
-  { id: 'c_cheer1', cat: 'fun', rarity: 'common', icon: '💌', title: '第一次汪汪打氣', desc: '在 PK 頁送出 1 次打氣貼紙給夥伴', target: 1, reward: 60, metric: 'cheerSentCount' },
+  { id: 'c_cheer1', cat: 'fun', rarity: 'common', icon: '💌', title: '第一次汪汪打氣', desc: '在互動頁送出 1 次打氣貼紙給夥伴', target: 1, reward: 60, metric: 'cheerSentCount' },
   { id: 'c_cheer10', cat: 'fun', rarity: 'rare', icon: '📣', title: '最甜啦啦隊隊長', desc: '累計送出 10 次汪汪打氣貼紙', target: 10, reward: 220, metric: 'cheerSentCount' },
   { id: 'c_cheer30', cat: 'fun', rarity: 'epic', icon: '💖', title: '超級貼心小棉襖', desc: '累計送出 30 次汪汪打氣貼紙', target: 30, reward: 500, metric: 'cheerSentCount' },
   { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人合作週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
