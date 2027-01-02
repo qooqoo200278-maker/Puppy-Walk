@@ -60,7 +60,20 @@ function defaultProfileData(name, breed) {
     cheerRewardDate: '',
     cheerRewardCountToday: 0,
     totalCheersSent: 0,
-    bgmOn: false
+    bgmOn: false,
+    // V2.50 fields
+    coupleSceneOn: true,
+    streakShields: 0,
+    lastShieldGrantMonth: '',
+    protectedDates: [],
+    lastWeekendNotifDate: '',
+    dailyQuestsClaimed: {},
+    dailyQuestsCompleted: 0,
+    jackpotWins: 0,
+    petDate: '',
+    petCountToday: 0,
+    dogSteps: {},
+    maxedDogs: []
   };
 }
 
@@ -115,6 +128,18 @@ function ensureProfileV4(p) {
   if (typeof p.cheerRewardCountToday !== 'number') p.cheerRewardCountToday = 0;
   if (typeof p.totalCheersSent !== 'number') p.totalCheersSent = Array.isArray(p.outboxCheers) ? p.outboxCheers.length : 0;
   if (typeof p.bgmOn !== 'boolean') p.bgmOn = false;
+  if (typeof p.coupleSceneOn !== 'boolean') p.coupleSceneOn = true;
+  if (typeof p.streakShields !== 'number' || !isFinite(p.streakShields) || p.streakShields < 0) p.streakShields = 0;
+  if (typeof p.lastShieldGrantMonth !== 'string') p.lastShieldGrantMonth = '';
+  if (!Array.isArray(p.protectedDates)) p.protectedDates = [];
+  if (typeof p.lastWeekendNotifDate !== 'string') p.lastWeekendNotifDate = '';
+  if (!p.dailyQuestsClaimed || typeof p.dailyQuestsClaimed !== 'object' || Array.isArray(p.dailyQuestsClaimed)) p.dailyQuestsClaimed = {};
+  if (typeof p.dailyQuestsCompleted !== 'number' || !isFinite(p.dailyQuestsCompleted)) p.dailyQuestsCompleted = 0;
+  if (typeof p.jackpotWins !== 'number' || !isFinite(p.jackpotWins)) p.jackpotWins = 0;
+  if (typeof p.petDate !== 'string') p.petDate = '';
+  if (typeof p.petCountToday !== 'number' || !isFinite(p.petCountToday)) p.petCountToday = 0;
+  if (!p.dogSteps || typeof p.dogSteps !== 'object' || Array.isArray(p.dogSteps)) p.dogSteps = {};
+  if (!Array.isArray(p.maxedDogs)) p.maxedDogs = [];
   if (!p.equippedSkin || !SKIN_IMGS[p.equippedSkin]) p.equippedSkin = p.breed === 'white' ? 'classic_white' : 'classic_golden';
   return p;
 }
@@ -150,11 +175,14 @@ function switchProfile(id) {
     state.ownedItems = [];
   }
   ensureProfileV4(state);
+  if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShield();
+  if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield();
   saveState();
   document.getElementById('profile-modal').classList.add('hidden');
   showToast(id === 'golden' ? '🐶' : '🤍', `已切換至「${state.name}」`, '進度各自獨立儲存！');
   renderAll();
   check2027CommemorativeBadge();
+  if (typeof checkWeekendLoginNotice === 'function') checkWeekendLoginNotice();
 }
 
 
@@ -180,6 +208,7 @@ function showToast(icon, title, sub = '') {
 function computeMetrics() {
   const today = getTodayStr();
   if (!state.stepsByDate || typeof state.stepsByDate !== 'object') state.stepsByDate = {};
+  const protectedSet = new Set(Array.isArray(state.protectedDates) ? state.protectedDates : []);
   const dates = Object.keys(state.stepsByDate).sort();
   const todaySteps = Number(state.stepsByDate[today] || 0);
   let totalSteps = 0, maxDay = 0, goalDays = 0, loggedDays = 0;
@@ -191,16 +220,19 @@ function computeMetrics() {
     if (val >= state.dailyGoal) goalDays++;
   }
 
+  const isDayMet = d => (Number(state.stepsByDate[d] || 0) >= state.dailyGoal) || protectedSet.has(d);
+
   let currentStreak = 0;
-  let cursor = todaySteps >= state.dailyGoal ? today : addDaysStr(today, -1);
-  while ((state.stepsByDate[cursor] || 0) >= state.dailyGoal) {
+  let cursor = isDayMet(today) ? today : addDaysStr(today, -1);
+  while (isDayMet(cursor)) {
     currentStreak++;
     cursor = addDaysStr(cursor, -1);
   }
 
+  const allStreakDates = Array.from(new Set([...dates, ...protectedSet])).sort();
   let bestStreak = 0, run = 0, prevDate = null;
-  for (const d of dates) {
-    if ((state.stepsByDate[d] || 0) >= state.dailyGoal) {
+  for (const d of allStreakDates) {
+    if (isDayMet(d)) {
       run = (prevDate && addDaysStr(prevDate, 1) === d) ? run + 1 : 1;
       if (run > bestStreak) bestStreak = run;
       prevDate = d;
@@ -212,6 +244,7 @@ function computeMetrics() {
     return it && it.price > 0;
   });
 
+  const maxedDogs = Array.isArray(state.maxedDogs) ? state.maxedDogs : [];
   const wtPostcardCount = WORLD_TOUR_REGIONS.filter(wr => totalSteps >= BASE_KINGDOM_MAX + wr.offset + wr.length).length;
   return {
     todaySteps, totalSteps, maxDay, goalDays, loggedDays,
@@ -221,15 +254,20 @@ function computeMetrics() {
     cheerSentCount: Math.max(state.totalCheersSent || 0, (state.outboxCheers || []).length),
     coopClaimCount: (state.claimedCoopWeeks || []).length,
     wtPostcardCount,
-    backfillCount: state.backfillCount || 0
+    backfillCount: state.backfillCount || 0,
+    dailyQuestsCompleted: state.dailyQuestsCompleted || 0,
+    jackpotWins: state.jackpotWins || 0,
+    maxedDogCount: maxedDogs.length,
+    honorMaxAhq: maxedDogs.includes('ah_q') ? 1 : 0,
+    honorMaxYoyo: maxedDogs.includes('yoyo') ? 1 : 0
   };
 }
 
-function checkCoinRewards(totalSteps) {
+function checkCoinRewards(totalSteps, multiplier = 1) {
   const newConv = Math.floor(totalSteps / 100);
   const oldConv = Math.floor((state.coinEarnedSteps || 0) / 100);
   if (newConv > oldConv) {
-    const diff = newConv - oldConv;
+    const diff = (newConv - oldConv) * Math.max(1, multiplier);
     state.coins += diff;
     state.coinEarnedSteps = newConv * 100;
     return diff;
@@ -255,30 +293,44 @@ function checkNewAchievements() {
 
 function triggerWalkAnim() {
   const rig = document.getElementById('dog-rig-container');
-  rig.classList.remove('dog-idle'); rig.classList.add('dog-walk');
+  const partnerRig = document.getElementById('partner-rig-container');
+  if (rig) { rig.classList.remove('dog-idle'); rig.classList.add('dog-walk'); }
+  if (partnerRig) { partnerRig.classList.remove('dog-idle'); partnerRig.classList.add('dog-walk'); }
   clearTimeout(walkAnimTimer);
-  walkAnimTimer = setTimeout(() => { rig.classList.remove('dog-walk'); rig.classList.add('dog-idle'); }, 1500);
+  walkAnimTimer = setTimeout(() => {
+    if (rig) { rig.classList.remove('dog-walk'); rig.classList.add('dog-idle'); }
+    if (partnerRig) { partnerRig.classList.remove('dog-walk'); partnerRig.classList.add('dog-idle'); }
+  }, 1500);
 }
 
 function setStepsForDate(dateStr, newTotal, mode = 'set') {
   const today = getTodayStr();
   const isBackfill = dateStr < today;
-  const prevGoalMet = (state.stepsByDate[dateStr] || 0) >= state.dailyGoal;
+  const prevSteps = Number(state.stepsByDate[dateStr] || 0);
+  const prevGoalMet = prevSteps >= state.dailyGoal;
   const clamped = Math.max(0, Math.min(150000, Math.round(newTotal)));
+  const deltaSteps = Math.max(0, clamped - prevSteps);
   state.stepsByDate[dateStr] = clamped;
   if (isBackfill) state.backfillCount = (state.backfillCount || 0) + 1;
 
+  if (typeof refundStreakShieldIfMet === 'function') refundStreakShieldIfMet(dateStr);
+  if (deltaSteps > 0 && typeof addDogIntimacySteps === 'function') {
+    addDogIntimacySteps(getActiveSkinId(), deltaSteps);
+  }
+
+  const mult = typeof getStepCoinMultiplier === 'function' ? getStepCoinMultiplier(dateStr) : 1;
   const metrics = computeMetrics();
-  const earned = checkCoinRewards(metrics.totalSteps);
+  const earned = checkCoinRewards(metrics.totalSteps, mult);
   playTone(earned > 0 ? 'coin' : 'step');
   triggerWalkAnim();
 
   const labelDate = dateStr === today ? '今日' : dateStr;
+  const multNote = mult > 1 ? '（週末 2 倍！）' : '';
   if (clamped >= state.dailyGoal && !prevGoalMet) {
     celebrateConfetti(true);
-    showToast('🎉', `${labelDate} 目標達成！`, `${clamped.toLocaleString()} 步`);
+    showToast('🎉', `${labelDate} 目標達成！${earned > 0 ? ` +${earned} 🌰${multNote}` : ''}`, `${clamped.toLocaleString()} 步`);
   } else if (earned > 0) {
-    showToast('🌰', `${labelDate} 紀錄成功！+${earned} 橡果`, `${clamped.toLocaleString()} 步`);
+    showToast('🌰', `${labelDate} 紀錄成功！+${earned} 橡果${multNote}`, `${clamped.toLocaleString()} 步`);
   } else {
     showToast('🐾', `已更新 ${labelDate} 步數`, `${clamped.toLocaleString()} 步`);
   }
@@ -351,13 +403,42 @@ function renderHome() {
   document.getElementById('header-profile-name').textContent = state.name;
   document.getElementById('header-coins').textContent = state.coins.toLocaleString();
   document.getElementById('header-streak').textContent = m.currentStreak;
+  const shieldEl = document.getElementById('header-shields');
+  if (shieldEl) shieldEl.textContent = state.streakShields || 0;
   document.getElementById('sound-icon').textContent = state.soundOn ? '🔔' : '🔕';
   syncBgmUI();
 
   const eqObj = SHOP_ITEMS.find(i => i.id === getActiveSkinId());
   const ownedTotalCount = SHOP_ITEMS.filter(i => i.price === 0 || (state.ownedItems || []).includes(i.id)).length;
   document.getElementById('btn-go-wardrobe').innerHTML = `💖 收藏 (${ownedTotalCount}/${SHOP_ITEMS.length})`;
-  document.getElementById('dog-rig-container').innerHTML = buildPuppySVG(getActiveSkinId(), false);
+  const dogRig = document.getElementById('dog-rig-container');
+  dogRig.innerHTML = buildPuppySVG(getActiveSkinId(), false);
+
+  // Couple Dogs Together Hero Scene (雙人小狗同框散步場景)
+  const partner = typeof getPartnerLiveProfile === 'function' ? getPartnerLiveProfile() : null;
+  const showCouple = state.coupleSceneOn !== false && !!partner;
+  const heartBadge = document.getElementById('couple-heart-badge');
+  const partnerWrap = document.getElementById('partner-dog-wrap');
+  const partnerRig = document.getElementById('partner-rig-container');
+  const partnerNameEl = document.getElementById('partner-stage-name');
+  const toggleCoupleBtn = document.getElementById('btn-toggle-couple-scene');
+  if (showCouple) {
+    dogRig.className = 'w-36 h-36 sm:w-40 sm:h-40 dog-idle flex items-end justify-center shrink-0 transition-all';
+    if (heartBadge) heartBadge.classList.remove('hidden');
+    if (partnerWrap) { partnerWrap.classList.remove('hidden'); partnerWrap.classList.add('flex'); }
+    if (partnerRig) partnerRig.innerHTML = buildPuppySVG(partner.equippedSkin, false);
+    if (partnerNameEl) partnerNameEl.textContent = partner.name;
+    if (toggleCoupleBtn) toggleCoupleBtn.textContent = '💞 同框中';
+  } else {
+    dogRig.className = 'w-40 h-40 sm:w-44 sm:h-44 dog-idle flex items-end justify-center shrink-0 transition-all';
+    if (heartBadge) heartBadge.classList.add('hidden');
+    if (partnerWrap) { partnerWrap.classList.add('hidden'); partnerWrap.classList.remove('flex'); }
+    if (toggleCoupleBtn) toggleCoupleBtn.textContent = '🐶 獨自散步';
+  }
+
+  // Active Dog Intimacy Bar & Daily 3 Mini-Quests
+  if (typeof renderHomeIntimacyBar === 'function') renderHomeIntimacyBar();
+  if (typeof renderDailyQuests === 'function') renderDailyQuests();
 
   // Yesterday Missed Banner
   const yBanner = document.getElementById('yesterday-missed-banner');
@@ -368,6 +449,19 @@ function renderHome() {
 
   const dateInput = document.getElementById('entry-date-input');
   dateInput.max = today; dateInput.value = selectedEntryDate;
+
+  // Weekend 2x Step-to-Acorn Rate Indicator
+  const rateBadge = document.getElementById('step-rate-badge');
+  if (rateBadge) {
+    const isWknd = typeof isWeekendDate === 'function' && isWeekendDate(selectedEntryDate);
+    if (isWknd) {
+      rateBadge.className = 'text-[11px] font-black bg-goldLight border border-gold text-[#9E5B08] px-2.5 py-1 rounded-full shadow-sm';
+      rateBadge.textContent = '🔥 週末 2 倍：100 步 = +2 🌰';
+    } else {
+      rateBadge.className = 'text-[11px] font-bold bg-sageLight text-sageDark px-2.5 py-1 rounded-full';
+      rateBadge.textContent = '每 100 步 = +1 🌰';
+    }
+  }
 
   // Ring
   const pct = state.dailyGoal > 0 ? Math.min(100, Math.round((m.todaySteps / state.dailyGoal) * 100)) : 0;
@@ -642,7 +736,7 @@ function openBadgeModal(badgeId) {
   const b = BADGE_ITEMS.find(x => x.id === badgeId);
   if (!b) return;
   const owned = (state.ownedBadges || []).includes(b.id);
-  const priceLabel = b.exclusive ? '✨ 2027 年度登入限定頒發（非賣品）' : `售價：🌰 ${b.price.toLocaleString()}`;
+  const priceLabel = b.exclusive ? `✨ ${b.tag || '限定紀念徽章'}（非賣品）` : `售價：🌰 ${b.price.toLocaleString()}`;
   document.getElementById('detail-modal-content').innerHTML = `
     <span class="inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${b.tagCls}">${b.tag}</span>
     <div class="w-48 h-48 mx-auto rounded-3xl bg-cream border-2 border-[#EFE3D3] flex items-center justify-center p-3 shadow-inner">
@@ -693,6 +787,7 @@ function renderShop() {
   document.getElementById('shop-coins').textContent = state.coins.toLocaleString();
   document.getElementById('shop-preview-rig').innerHTML = buildPuppySVG(activeSkin, false);
   document.getElementById('shop-equipped-tags').innerHTML = `<span class="text-[10px] font-extrabold bg-peachLight text-berry px-2.5 py-0.5 rounded-full">目前使用：${activeObj.name}</span>`;
+  if (typeof renderShopShieldCard === 'function') renderShopShieldCard();
 
   const toggleEl = document.getElementById('shop-show-owned-toggle');
   if (toggleEl) toggleEl.checked = shopShowOwned;
@@ -904,6 +999,10 @@ function renderCollection() {
   grid.innerHTML = ownedDogs.map(item => {
     const equipped = activeSkin === item.id;
     const rarity = DOG_BADGE_STYLES[item.badge] || DOG_BADGE_STYLES.free;
+    const intInfo = typeof getDogIntimacyInfo === 'function'
+      ? getDogIntimacyInfo(item.id)
+      : { steps: 0, target: 20000, pct: 0, maxed: false, level: 1 };
+    const isHonorDog = typeof HONOR_DOG_BADGE_MAP !== 'undefined' && !!HONOR_DOG_BADGE_MAP[item.id];
     return `
       <div class="bg-white rounded-3xl p-3.5 border-2 shadow-card flex flex-col justify-between gap-2.5 text-center transition ${
         equipped ? 'border-peach bg-peachLight/35' : 'border-[#EDE1D1]'
@@ -911,6 +1010,7 @@ function renderCollection() {
         <div>
           <div class="flex items-center justify-center gap-1 mb-1.5 flex-wrap">
             <span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full ${rarity.cls}">${rarity.label}${item.tier ? ' · ' + item.tier : ''}</span>
+            ${intInfo.maxed ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-peachLight text-berry">💖 MAX</span>` : ''}
             ${item.price === 0 ? `<span class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-goldLight text-[#9E6E0C]">預設夥伴</span>` : ''}
           </div>
           <div class="w-24 h-24 mx-auto rounded-2xl bg-cream border border-[#EFE3D3] flex items-center justify-center p-1 overflow-hidden">
@@ -918,6 +1018,16 @@ function renderCollection() {
           </div>
           <div class="text-xs sm:text-sm font-black text-cocoa mt-2 leading-tight">${item.name}</div>
           <div class="text-[10px] font-bold text-cocoaSoft mt-1 leading-snug">${item.desc}</div>
+          <div class="mt-2 bg-cream/90 rounded-xl p-1.5 border border-[#EFE3D3] text-left space-y-1">
+            <div class="flex items-center justify-between text-[9px] font-extrabold">
+              <span class="${intInfo.maxed ? 'text-berry' : 'text-cocoa'}">${intInfo.maxed ? '💖 親密滿級' : `💖 親密 Lv.${intInfo.level}`}</span>
+              <span class="text-cocoaSoft">${intInfo.maxed ? `${intInfo.steps.toLocaleString()}步` : `${Math.round(intInfo.steps / 1000 * 10) / 10}k/${Math.round(intInfo.target / 1000)}k`}</span>
+            </div>
+            <div class="h-1.5 bg-creamDark rounded-full overflow-hidden">
+              <div class="h-full ${intInfo.maxed ? 'bg-gradient-to-r from-peach via-berry to-gold' : 'bg-peach'} transition-all" style="width:${intInfo.pct}%"></div>
+            </div>
+            ${isHonorDog && !intInfo.maxed ? `<div class="text-[9px] font-bold text-[#9E5B08] text-center">🏅 滿級解鎖專屬榮譽徽章</div>` : ''}
+          </div>
         </div>
         <div>
           <button type="button" data-col-equip="${item.id}" ${equipped ? 'disabled' : ''} class="w-full py-2 rounded-xl text-xs font-black transition ${
@@ -959,6 +1069,7 @@ function renderSettings() {
   else if (Notification.permission === 'granted') notifStatus.textContent = '✅ 通知已開啟';
   else if (Notification.permission === 'denied') notifStatus.textContent = '⚠️ 瀏覽器已封鎖通知';
   else notifStatus.textContent = '尚未開啟系統通知';
+  if (typeof renderMonthlyRecap === 'function') renderMonthlyRecap();
 
   const today = getTodayStr();
   const days = [];
@@ -1087,6 +1198,18 @@ function bindEvents() {
     btn.addEventListener('click', () => { activeTab = btn.dataset.tab; renderNav(); if (activeTab === 'pk') { renderPK(); runPkSync(true); } window.scrollTo({ top: 0, behavior: 'smooth' }); });
   });
   document.getElementById('header-coin-btn').addEventListener('click', () => { activeTab = 'shop'; renderNav(); });
+  const headerShieldBtn = document.getElementById('header-shield-btn');
+  if (headerShieldBtn) headerShieldBtn.addEventListener('click', () => { activeTab = 'shop'; renderNav(); renderShop(); });
+  const toggleCoupleBtn = document.getElementById('btn-toggle-couple-scene');
+  if (toggleCoupleBtn) {
+    toggleCoupleBtn.addEventListener('click', () => {
+      state.coupleSceneOn = state.coupleSceneOn === false ? true : false;
+      playTone('pet');
+      saveState();
+      renderHome();
+      showToast(state.coupleSceneOn ? '💞' : '🐶', state.coupleSceneOn ? '已開啟雙人小狗同框散步！' : '已切換為獨自散步模式');
+    });
+  }
   document.getElementById('btn-go-wardrobe').addEventListener('click', () => { activeTab = 'collection'; renderNav(); });
   document.getElementById('btn-collection-to-shop').addEventListener('click', () => { activeTab = 'shop'; renderNav(); });
   document.getElementById('btn-map-kingdom').addEventListener('click', () => { mapMode = 'kingdom'; renderHome(); });
@@ -1102,25 +1225,10 @@ function bindEvents() {
   document.getElementById('detail-modal').addEventListener('click', e => {
     if (e.target.id === 'detail-modal') document.getElementById('detail-modal').classList.add('hidden');
   });
-  const closeEventBadgeModal = (goCollection = false) => {
-    const modal = document.getElementById('event-badge-modal');
-    if (modal) modal.classList.add('hidden');
-    playTone('fanfare');
-    celebrateConfetti(true);
-    if (goCollection) {
-      activeTab = 'collection';
-      collectionSection = 'badges';
-      renderNav();
-      renderCollection();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      showToast('🏅', '已收藏「2027 新年限定紀念徽章」！', '隨時可在「💖 收藏 → 紀念徽章」放大欣賞');
-    }
-  };
   const btnEvClaim = document.getElementById('btn-event-badge-claim');
-  if (btnEvClaim) btnEvClaim.addEventListener('click', () => closeEventBadgeModal(false));
+  if (btnEvClaim) btnEvClaim.addEventListener('click', () => closeActiveCelebrationModal(false));
   const btnEvView = document.getElementById('btn-event-badge-view');
-  if (btnEvView) btnEvView.addEventListener('click', () => closeEventBadgeModal(true));
+  if (btnEvView) btnEvView.addEventListener('click', () => closeActiveCelebrationModal(true));
   const btnEvSparkle = document.getElementById('btn-event-badge-sparkle');
   if (btnEvSparkle) btnEvSparkle.addEventListener('click', () => { playTone('fanfare'); celebrateConfetti(true); });
   document.getElementById('btn-pk-save-room').addEventListener('click', () => {
@@ -1157,8 +1265,16 @@ function bindEvents() {
   const triggerPetDog = () => {
     playTone('pet');
     triggerWalkAnim();
+    const today = getTodayStr();
+    if (state.petDate !== today) {
+      state.petDate = today;
+      state.petCountToday = 0;
+    }
+    state.petCountToday = (state.petCountToday || 0) + 1;
     const line = SPEECH_LINES.pet[Math.floor(Math.random() * SPEECH_LINES.pet.length)];
     document.getElementById('dog-speech').textContent = line;
+    saveState();
+    if (typeof renderDailyQuests === 'function') renderDailyQuests();
   };
   document.getElementById('dog-stage').addEventListener('click', triggerPetDog);
   document.getElementById('bgm-toggle').addEventListener('click', () => {
@@ -1174,7 +1290,12 @@ function bindEvents() {
     });
   }
 
-  document.getElementById('entry-date-input').addEventListener('change', e => { if (e.target.value) selectedEntryDate = e.target.value; });
+  document.getElementById('entry-date-input').addEventListener('change', e => {
+    if (e.target.value) {
+      selectedEntryDate = e.target.value;
+      renderHome();
+    }
+  });
   document.getElementById('btn-date-today').addEventListener('click', () => { selectedEntryDate = getTodayStr(); renderHome(); showToast('📅', '已切換至今天'); });
   document.getElementById('btn-date-yesterday').addEventListener('click', () => { selectedEntryDate = addDaysStr(getTodayStr(), -1); renderHome(); showToast('📆', `已切換至昨天 (${selectedEntryDate})`); });
   document.getElementById('btn-jump-yesterday').addEventListener('click', () => {
@@ -1314,10 +1435,13 @@ async function cloudRestoreFullProfile() {
     rootStore.profiles[pid] = parsed;
     ensureProfileV4(rootStore.profiles[pid], pid);
     state = rootStore.profiles[pid];
+    if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShield();
+    if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield();
     saveState();
     renderAll();
     showToast('✅', '已從雲端還原完整存檔！', dtLabel);
     check2027CommemorativeBadge();
+    if (typeof checkWeekendLoginNotice === 'function') checkWeekendLoginNotice();
   } catch (e) {
     showToast('⚠️', '雲端還原失敗', String(e.message || e));
   }
@@ -1350,17 +1474,31 @@ function check2027CommemorativeBadge() {
   checkNewAchievements();
   saveState();
   renderAll();
-  const modal = document.getElementById('event-badge-modal');
-  const greet = document.getElementById('event-badge-player-greeting');
-  if (greet) greet.textContent = `專屬頒發給在 2027 年度登入的「${state.name}」✨`;
-  if (modal) modal.classList.remove('hidden');
-  playTone('fanfare');
-  celebrateConfetti(true);
-  setTimeout(() => celebrateConfetti(true), 420);
+  enqueueCelebrationModal({
+    pill: '✨ 2027 年度登入限定驚喜 ✨',
+    title: '🎆 2027 新年快樂！',
+    subtitle: `專屬頒發給在 2027 年度登入的「${state.name}」✨`,
+    imageSrc: BADGE_IMGS[badgeId],
+    itemTitle: '🏅 2027 新年限定紀念徽章',
+    desc: '以台北 101 璀璨跨年煙火打造，紀念你在 2027 年與小狗一起踏出的每一步！徽章已自動珍藏進你的「💖 收藏 → 紀念徽章」。',
+    claimLabel: '🎉 開心收下 2027 紀念徽章',
+    showBadgeCabinetBtn: true,
+    sound: 'fanfare',
+    confetti: true,
+    extraConfetti: true,
+    toastOnClose: {
+      icon: '🏅',
+      title: '已收藏「2027 新年限定紀念徽章」！',
+      sub: '隨時可在「💖 收藏 → 紀念徽章」放大欣賞'
+    }
+  });
   return true;
 }
 
 try { bindEvents(); } catch (e) { console.error('[PuppyWalk] bindEvents error:', e); }
+try { if (typeof checkMonthlyStreakShield === 'function') checkMonthlyStreakShield(); } catch (e) { console.error('[PuppyWalk] checkMonthlyStreakShield error:', e); }
+try { if (typeof checkAutoStreakShield === 'function') checkAutoStreakShield(); } catch (e) { console.error('[PuppyWalk] checkAutoStreakShield error:', e); }
 try { renderAll(); } catch (e) { console.error('[PuppyWalk] renderAll error:', e); }
 try { check2027CommemorativeBadge(); } catch (e) { console.error('[PuppyWalk] check2027CommemorativeBadge error:', e); }
+try { if (typeof checkWeekendLoginNotice === 'function') checkWeekendLoginNotice(); } catch (e) { console.error('[PuppyWalk] checkWeekendLoginNotice error:', e); }
 setInterval(checkDailyReminder, 60000);

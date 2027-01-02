@@ -203,6 +203,33 @@ async function runPkSync(uploadFirst = true) {
     pkSyncError = '目前無法連線雲端（請確認網路與 Firestore 規則）';
   }
   renderPK();
+  if (typeof renderHome === 'function') renderHome();
+}
+
+function getPartnerLiveProfile() {
+  const myId = rootStore.activeProfileId;
+  const remotePartner = (pkPlayers || []).find(p => p.playerId && p.playerId !== myId);
+  if (remotePartner) {
+    return {
+      playerId: remotePartner.playerId,
+      name: remotePartner.name || (remotePartner.playerId === 'white' ? '小白' : '小金毛'),
+      equippedSkin: SKIN_IMGS[remotePartner.equippedSkin] ? remotePartner.equippedSkin : (remotePartner.playerId === 'white' ? 'classic_white' : 'classic_golden'),
+      weeklySteps: Number(remotePartner.weeklySteps || 0),
+      isLiveSynced: true
+    };
+  }
+  const otherId = myId === 'white' ? 'golden' : 'white';
+  const localOther = rootStore.profiles && rootStore.profiles[otherId];
+  if (localOther) {
+    return {
+      playerId: otherId,
+      name: localOther.name || (otherId === 'white' ? '小白' : '小金毛'),
+      equippedSkin: getActiveSkinId(localOther),
+      weeklySteps: 0,
+      isLiveSynced: false
+    };
+  }
+  return null;
 }
 
 function schedulePkUpload() {
@@ -400,7 +427,13 @@ function renderPK() {
   const coopBox = document.getElementById('coop-track-box');
   const dogA = players[0];
   const dogB = players[1] || null;
-  const pinLeft = Math.max(4, Math.min(92, coopPct));
+  const pctA = Math.max(4, Math.min(95, (Number(dogA.weeklySteps || 0) / maxCoopTarget) * 100));
+  let pctB = dogB ? Math.max(4, Math.min(95, (Number(dogB.weeklySteps || 0) / maxCoopTarget) * 100)) : 0;
+  // Prevent overlapping pins when both players have nearly identical steps
+  if (dogB && Math.abs(pctA - pctB) < 6) {
+    pctB = Math.max(4, pctA - 6.5);
+  }
+  const hasStrictLeader = dogB ? Number(dogA.weeklySteps || 0) > Number(dogB.weeklySteps || 0) : Number(dogA.weeklySteps || 0) > 0;
   const milestoneTicksHtml = COOP_WEEKLY_STAGES.map(st => {
     const pct = Math.min(100, (st.target / maxCoopTarget) * 100);
     const reached = combinedWeekly >= st.target;
@@ -411,14 +444,22 @@ function renderPK() {
       <span>合力步數：${combinedWeekly.toLocaleString()} / ${maxCoopTarget.toLocaleString()} 步</span>
       <span>${nextStage ? `距 ${nextStage.label} 還差 ${(nextStage.target - combinedWeekly).toLocaleString()} 步` : '🎉 三階段全制霸！'}</span>
     </div>
-    <div class="relative pt-7 pb-1">
-      <div class="absolute top-0 flex -space-x-2 transition-all duration-700" style="left: calc(${pinLeft}% - 18px);">
-        <div class="w-8 h-8 rounded-full bg-white border-2 border-sageDark overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogA.equippedSkin] ? dogA.equippedSkin : 'classic_golden', true)}</div>
-        ${dogB ? `<div class="w-8 h-8 rounded-full bg-white border-2 border-peach overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogB.equippedSkin] ? dogB.equippedSkin : 'classic_white', true)}</div>` : ''}
+    <div class="relative pt-11 pb-1">
+      ${dogB ? `
+        <div class="absolute top-2 -translate-x-1/2 z-10 flex flex-col items-center transition-all duration-700" style="left: ${pctB.toFixed(1)}%;" title="${dogB.name}：${Number(dogB.weeklySteps || 0).toLocaleString()} 步">
+          <div class="w-8 h-8 rounded-full bg-white border-2 border-peach overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogB.equippedSkin] ? dogB.equippedSkin : 'classic_white', true)}</div>
+        </div>` : ''}
+      <div class="absolute top-0 -translate-x-1/2 z-20 flex flex-col items-center transition-all duration-700" style="left: ${pctA.toFixed(1)}%;" title="${dogA.name}：${Number(dogA.weeklySteps || 0).toLocaleString()} 步">
+        ${hasStrictLeader ? `<span class="text-[11px] leading-none -mb-0.5 drop-shadow-sm">👑</span>` : `<span class="h-3"></span>`}
+        <div class="w-8 h-8 rounded-full bg-white border-2 ${hasStrictLeader ? 'border-gold ring-2 ring-gold/40' : 'border-sageDark'} overflow-hidden shadow-sm">${buildPuppySVG(SKIN_IMGS[dogA.equippedSkin] ? dogA.equippedSkin : 'classic_golden', true)}</div>
       </div>
       <div class="relative h-4 bg-creamDark rounded-full overflow-hidden border border-[#E6D7C3]">
         <div class="h-full bg-gradient-to-r from-sage via-gold to-peach transition-all duration-700" style="width:${coopPct}%"></div>
         ${milestoneTicksHtml}
+      </div>
+      <div class="flex justify-between text-[10px] font-bold text-cocoaSoft/85 mt-1">
+        <span>${hasStrictLeader ? '👑 ' : ''}${dogA.name} ${Number(dogA.weeklySteps || 0).toLocaleString()} 步${dogB ? ` · ${dogB.name} ${Number(dogB.weeklySteps || 0).toLocaleString()} 步` : ''}</span>
+        <span>合力進度 ${coopPct}%</span>
       </div>
     </div>`;
 

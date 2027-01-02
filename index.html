@@ -20,8 +20,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
-  <script src="./js/tailwind-config.js?v=2.47"></script>
-  <link rel="stylesheet" href="./css/styles.css?v=2.47" />
+  <script src="./js/tailwind-config.js?v=2.50"></script>
+  <link rel="stylesheet" href="./css/styles.css?v=2.50" />
 </head>
 <body class="pb-24 md:pb-10">
   <!-- Toast Container -->
@@ -42,7 +42,7 @@
             </button>
           </div>
           <p class="text-[10px] sm:text-[11px] font-medium text-cocoaSoft whitespace-nowrap">
-            手動紀錄每日真實步數 · V2.47
+            手動紀錄每日真實步數 · V2.50
           </p>
         </div>
       </div>
@@ -56,6 +56,10 @@
           <span>🔥</span>
           <span id="header-streak">0</span>
         </div>
+        <button id="header-shield-btn" type="button" class="flex items-center gap-1 bg-skySoft border border-[#B8DCF0] px-2 py-1 sm:py-1.5 rounded-full text-xs sm:text-sm font-extrabold text-[#316883] hover:brightness-95 transition" title="連勝保護傘（點擊前往商城補充）">
+          <span>☂️</span>
+          <span id="header-shields">0</span>
+        </button>
         <button id="btn-force-update" type="button" aria-label="強制重抓最新版" class="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white border border-[#E7DAC9] flex items-center justify-center text-sm hover:bg-creamDark transition" title="強制重抓最新版（不刪除存檔）">
           <span>🔄</span>
         </button>
@@ -123,7 +127,7 @@
 
     <!-- TAB: HOME -->
     <section id="tab-home" class="tab-panel space-y-4 pop-in">
-      <!-- Hero Scene with Modeled Line-Puppy SVG -->
+      <!-- Hero Scene with Couple Dogs Together Mode -->
       <div class="relative rounded-3xl overflow-hidden shadow-soft border-2 border-[#E9DCCB] bg-white">
         <div class="relative h-64 sm:h-72 w-full overflow-hidden">
           <img
@@ -150,10 +154,20 @@
             汪！今天也一起慢慢走吧～
           </div>
 
-          <!-- Modeled SVG Character Stage -->
-          <div id="dog-stage" class="absolute bottom-1 left-1/2 -translate-x-1/2 w-44 h-44 sm:w-48 sm:h-48 flex items-end justify-center cursor-pointer select-none z-10" title="摸摸小狗互動！">
-            <div id="dog-rig-container" class="w-full h-full dog-idle flex items-end justify-center"></div>
+          <!-- Modeled SVG Character Stage (Solo or Couple Dogs Together) -->
+          <div id="dog-stage" class="absolute bottom-1 left-1/2 -translate-x-1/2 w-[92%] max-w-[330px] h-44 sm:h-48 flex items-end justify-center gap-0 cursor-pointer select-none z-10" title="摸摸小狗互動！">
+            <div id="dog-rig-container" class="w-40 h-40 sm:w-44 sm:h-44 dog-idle flex items-end justify-center shrink-0 transition-all"></div>
+            <div id="couple-heart-badge" class="hidden self-center -mx-3 mb-10 z-20 text-lg sm:text-xl drop-shadow-sm animate-bounce pointer-events-none">💞</div>
+            <div id="partner-dog-wrap" class="hidden flex-col items-center justify-end shrink-0 relative">
+              <div id="partner-rig-container" class="w-36 h-36 sm:w-40 sm:h-40 dog-idle flex items-end justify-center" style="animation-delay: 0.45s;"></div>
+              <span id="partner-stage-name" class="absolute bottom-0.5 bg-white/90 border border-peach/60 text-berry text-[10px] font-black px-2 py-0.5 rounded-full shadow-sm whitespace-nowrap">夥伴</span>
+            </div>
           </div>
+
+          <!-- Couple Scene Toggle Pill -->
+          <button id="btn-toggle-couple-scene" type="button" class="absolute bottom-2.5 right-2.5 z-20 bg-white/90 hover:bg-white border border-[#E6D7C3] text-[10px] font-extrabold text-cocoa px-2.5 py-1 rounded-full shadow-sm transition">
+            💞 同框中
+          </button>
         </div>
 
         <!-- Daily Step Ring + KPI -->
@@ -190,10 +204,13 @@
             </div>
             <div class="bg-cream rounded-2xl p-3 border border-[#EFE3D3]">
               <div class="text-[11px] font-bold text-cocoaSoft">🏆 成就進度</div>
-              <div class="text-lg font-black text-cocoa mt-0.5"><span id="home-ach-count">0</span><span class="text-xs font-bold text-cocoaSoft"> / <span id="home-ach-total">112</span></span></div>
+              <div class="text-lg font-black text-cocoa mt-0.5"><span id="home-ach-count">0</span><span class="text-xs font-bold text-cocoaSoft"> / <span id="home-ach-total">126</span></span></div>
             </div>
           </div>
         </div>
+
+        <!-- Active Dog Intimacy Progress Bar -->
+        <div id="home-intimacy-bar"></div>
       </div>
 
       <!-- Manual Step Logging & Backfill Card -->
@@ -201,9 +218,9 @@
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div>
             <h2 class="text-sm sm:text-base font-black text-cocoa">手動紀錄 / 補登步數</h2>
-            <p class="text-xs text-cocoaSoft">直接輸入 Garmin 手錶上的真實步數，每 100 步換 1 顆橡果</p>
+            <p class="text-xs text-cocoaSoft">直接輸入 Garmin 手錶上的真實步數，平日每 100 步換 1 🌰、週末 2 倍！</p>
           </div>
-          <span class="text-[11px] font-bold bg-sageLight text-sageDark px-2.5 py-1 rounded-full">
+          <span id="step-rate-badge" class="text-[11px] font-bold bg-sageLight text-sageDark px-2.5 py-1 rounded-full">
             每 100 步 = +1 🌰
           </span>
         </div>
@@ -241,6 +258,18 @@
             +2,000 步
           </button>
         </div>
+      </div>
+
+      <!-- Daily 3 Random Mini-Quests & Treasure Chest Card -->
+      <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-card border border-[#EDE1D1] space-y-3">
+        <div class="flex items-start justify-between gap-2 flex-wrap">
+          <div>
+            <h2 class="text-sm sm:text-base font-black text-cocoa">🎲 每日隨機小任務＆幸運寶箱</h2>
+            <p class="text-xs text-cocoaSoft mt-0.5">每日抽 3 個小任務！開寶箱拿 80～888 🌰，還有 <strong>1% 機率中 8,800 🌰「天選之狗」傳說大獎</strong>！</p>
+          </div>
+          <span id="daily-quests-badge" class="text-[11px] font-extrabold bg-goldLight text-[#9E6E0C] px-2.5 py-1 rounded-full shrink-0">已完成 0/3</span>
+        </div>
+        <div id="daily-quests-list" class="space-y-2"></div>
       </div>
 
       <!-- 5x Expanded World Map + Infinite World Tour -->
@@ -444,6 +473,8 @@
         </div>
       </div>
 
+      <div id="shop-shield-card"></div>
+
       <div id="shop-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
     </section>
 
@@ -563,6 +594,9 @@
         </div>
       </div>
 
+      <!-- Monthly Walk Recap Card -->
+      <div id="monthly-recap-card"></div>
+
       <!-- 7-Day Bar Chart -->
       <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-card border border-[#EDE1D1] space-y-3">
         <div class="flex items-center justify-between gap-2">
@@ -650,22 +684,23 @@
     </div>
   </div>
 
-  <!-- 2027 Commemorative Login Surprise Badge Modal -->
+  <!-- Unified Celebration / Commemorative Badge / Event Modal -->
   <div id="event-badge-modal" class="hidden fixed inset-0 z-50 bg-cocoa/55 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="bg-gradient-to-b from-[#FFFDF7] via-white to-[#FFF7E6] rounded-3xl max-w-sm w-full p-6 shadow-2xl border-2 border-gold space-y-4 pop-in text-center relative overflow-hidden">
-      <div class="inline-flex items-center gap-1.5 bg-goldLight border border-gold/70 text-[#9E5B08] text-[11px] font-black px-3 py-1 rounded-full shadow-sm">
-        <span>✨</span><span>2027 年度登入限定驚喜</span><span>✨</span>
+      <div id="event-badge-pill" class="inline-flex items-center gap-1.5 bg-goldLight border border-gold/70 text-[#9E5B08] text-[11px] font-black px-3 py-1 rounded-full shadow-sm">
+        ✨ 2027 年度登入限定驚喜 ✨
       </div>
       <div class="space-y-1">
-        <h3 class="text-lg sm:text-xl font-black text-cocoa">🎆 2027 新年快樂！</h3>
+        <h3 id="event-badge-title" class="text-lg sm:text-xl font-black text-cocoa">🎆 2027 新年快樂！</h3>
         <p id="event-badge-player-greeting" class="text-xs font-extrabold text-berry">專屬頒發給在 2027 年度登入的你</p>
       </div>
-      <button id="btn-event-badge-sparkle" type="button" class="w-48 h-48 mx-auto rounded-full bg-gradient-to-br from-goldLight via-white to-peachLight/60 border-4 border-gold/60 flex items-center justify-center p-2.5 shadow-lg hover:scale-105 transition active:scale-95 dog-idle" title="點我重播煙火音效！">
-        <img id="event-badge-img" src="./assets/badges/badge_2027_taipei101.webp" alt="2027 新年限定紀念徽章" class="w-full h-full object-contain drop-shadow-md" />
+      <button id="btn-event-badge-sparkle" type="button" class="w-48 h-48 mx-auto rounded-full bg-gradient-to-br from-goldLight via-white to-peachLight/60 border-4 border-gold/60 flex items-center justify-center p-2.5 shadow-lg hover:scale-105 transition active:scale-95 dog-idle" title="點我重播慶祝音效！">
+        <img id="event-badge-img" src="./assets/badges/badge_2027_taipei101.webp" alt="限定紀念徽章" class="w-full h-full object-contain drop-shadow-md" />
+        <span id="event-badge-emoji" class="hidden text-6xl leading-none">🎉</span>
       </button>
       <div class="space-y-1 px-1">
-        <div class="text-base font-black text-cocoa">🏅 2027 新年限定紀念徽章</div>
-        <p class="text-xs font-bold text-cocoaSoft leading-relaxed">
+        <div id="event-badge-name" class="text-base font-black text-cocoa">🏅 2027 新年限定紀念徽章</div>
+        <p id="event-badge-desc" class="text-xs font-bold text-cocoaSoft leading-relaxed">
           以台北 101 璀璨跨年煙火打造，紀念你在 2027 年與小狗一起踏出的每一步！徽章已自動珍藏進你的「💖 收藏 → 紀念徽章」。
         </p>
       </div>
@@ -680,10 +715,11 @@
     </div>
   </div>
 
-  <script src="./js/assets.js?v=2.47"></script>
-  <script src="./js/data.js?v=2.47"></script>
-  <script src="./js/audio.js?v=2.47"></script>
-  <script src="./js/pk.js?v=2.47"></script>
-  <script src="./js/app.js?v=2.47"></script>
+  <script src="./js/assets.js?v=2.50"></script>
+  <script src="./js/data.js?v=2.50"></script>
+  <script src="./js/audio.js?v=2.50"></script>
+  <script src="./js/pk.js?v=2.50"></script>
+  <script src="./js/features.js?v=2.50"></script>
+  <script src="./js/app.js?v=2.50"></script>
 </body>
 </html>

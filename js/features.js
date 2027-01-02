@@ -1,0 +1,701 @@
+// =========================================================================
+// V2.50 FEATURES:
+// 1. Unified Celebration / Notification Modal Queue
+// 2. Streak Shield (連勝保護傘) & Weekend 2x Acorn Bonus
+// 3. Daily 3 Mini-Quests & Treasure Chest (1% 8,800 Jackpot「天選之狗」)
+// 4. Tiered Dog Intimacy System & Honor Dog Exclusive Badges
+// 5. Monthly Walk Recap Card & Story PNG Export
+// =========================================================================
+
+let celebrationModalQueue = [];
+let activeCelebrationModal = null;
+let recapMonthKey = ''; // 'YYYY-MM'
+
+// -------------------------------------------------------------------------
+// 1. UNIFIED CELEBRATION / NOTIFICATION MODAL QUEUE
+// -------------------------------------------------------------------------
+function enqueueCelebrationModal(cfg) {
+  if (!cfg) return;
+  celebrationModalQueue.push(cfg);
+  if (!activeCelebrationModal) {
+    showNextCelebrationModal();
+  }
+}
+
+function showNextCelebrationModal() {
+  const modal = document.getElementById('event-badge-modal');
+  if (!modal) return;
+  if (celebrationModalQueue.length === 0) {
+    activeCelebrationModal = null;
+    modal.classList.add('hidden');
+    return;
+  }
+  const cfg = celebrationModalQueue.shift();
+  activeCelebrationModal = cfg;
+
+  const pillEl = document.getElementById('event-badge-pill');
+  const titleEl = document.getElementById('event-badge-title');
+  const greetEl = document.getElementById('event-badge-player-greeting');
+  const imgWrap = document.getElementById('btn-event-badge-sparkle');
+  const imgEl = document.getElementById('event-badge-img');
+  const iconEl = document.getElementById('event-badge-emoji');
+  const nameEl = document.getElementById('event-badge-name');
+  const descEl = document.getElementById('event-badge-desc');
+  const claimBtn = document.getElementById('btn-event-badge-claim');
+  const viewBtn = document.getElementById('btn-event-badge-view');
+
+  if (pillEl) pillEl.textContent = cfg.pill || '✨ 步步小狗村驚喜 ✨';
+  if (titleEl) titleEl.textContent = cfg.title || '🎉 恭喜！';
+  if (greetEl) greetEl.textContent = cfg.subtitle || '';
+  if (nameEl) nameEl.textContent = cfg.itemTitle || '';
+  if (descEl) descEl.textContent = cfg.desc || '';
+  if (claimBtn) claimBtn.textContent = cfg.claimLabel || '🎉 太棒了！';
+
+  if (cfg.imageSrc && imgEl && iconEl) {
+    imgEl.src = cfg.imageSrc;
+    imgEl.alt = cfg.itemTitle || '紀念徽章';
+    imgEl.classList.remove('hidden');
+    iconEl.classList.add('hidden');
+    if (imgWrap) imgWrap.className = 'w-48 h-48 mx-auto rounded-full bg-gradient-to-br from-goldLight via-white to-peachLight/60 border-4 border-gold/60 flex items-center justify-center p-2.5 shadow-lg hover:scale-105 transition active:scale-95 dog-idle';
+  } else if (iconEl && imgEl) {
+    iconEl.textContent = cfg.emoji || '🎉';
+    iconEl.classList.remove('hidden');
+    imgEl.classList.add('hidden');
+    if (imgWrap) imgWrap.className = 'w-32 h-32 mx-auto rounded-full bg-gradient-to-br from-goldLight via-white to-peachLight/60 border-4 border-gold/60 flex items-center justify-center shadow-lg hover:scale-105 transition active:scale-95 dog-idle';
+  }
+
+  if (viewBtn) {
+    if (cfg.showBadgeCabinetBtn) {
+      viewBtn.classList.remove('hidden');
+      viewBtn.textContent = cfg.viewLabel || '🏅 立刻前往徽章櫃欣賞';
+    } else {
+      viewBtn.classList.add('hidden');
+    }
+  }
+
+  modal.classList.remove('hidden');
+  playTone(cfg.sound || 'fanfare');
+  if (cfg.confetti !== false) {
+    celebrateConfetti(true);
+    if (cfg.extraConfetti) {
+      setTimeout(() => celebrateConfetti(true), 400);
+      setTimeout(() => celebrateConfetti(true), 850);
+    }
+  }
+}
+
+function closeActiveCelebrationModal(goCollection = false) {
+  const cur = activeCelebrationModal;
+  playTone((cur && cur.sound) || 'fanfare');
+  if (cur && cur.confetti !== false) celebrateConfetti(true);
+  if (goCollection) {
+    activeTab = 'collection';
+    collectionSection = 'badges';
+    renderNav();
+    renderCollection();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } else if (cur && cur.toastOnClose) {
+    showToast(cur.toastOnClose.icon, cur.toastOnClose.title, cur.toastOnClose.sub || '');
+  }
+  activeCelebrationModal = null;
+  showNextCelebrationModal();
+}
+
+// -------------------------------------------------------------------------
+// 2. WEEKEND 2x BONUS & STREAK SHIELD (連勝保護傘)
+// -------------------------------------------------------------------------
+function isWeekendDate(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return false;
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3) return false;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const dow = d.getDay(); // 0 = Sun, 6 = Sat
+  return dow === 0 || dow === 6;
+}
+
+function getStepCoinMultiplier(dateStr) {
+  return isWeekendDate(dateStr) ? WEEKEND_COIN_MULTIPLIER : 1;
+}
+
+function checkWeekendLoginNotice() {
+  ensureProfileV4(state);
+  const today = getTodayStr();
+  if (!isWeekendDate(today)) return false;
+  if (state.lastWeekendNotifDate === today) return false;
+  state.lastWeekendNotifDate = today;
+  saveState();
+  const dow = new Date().getDay();
+  const dayName = dow === 6 ? '週六' : '週日';
+  enqueueCelebrationModal({
+    pill: '✨ 週末限定加成活動 ✨',
+    title: `🎉 快樂${dayName}・橡果 2 倍日！`,
+    subtitle: `${state.name}，今天散步超划算喔！`,
+    emoji: '🌰',
+    itemTitle: '每 100 步 = +2 🌰（平常 2 倍！）',
+    desc: '週末假日帶小狗出門走走，今天紀錄的每 100 步都能獲得雙倍橡果！快和夥伴一起衝刺週末步數吧～',
+    claimLabel: '🐾 知道啦！出門賺 2 倍橡果',
+    showBadgeCabinetBtn: false,
+    sound: 'ach',
+    confetti: true
+  });
+  return true;
+}
+
+function checkMonthlyStreakShield() {
+  ensureProfileV4(state);
+  const monthKey = getTodayStr().slice(0, 7); // 'YYYY-MM'
+  if (state.lastShieldGrantMonth === monthKey) return false;
+  state.lastShieldGrantMonth = monthKey;
+  state.streakShields = (state.streakShields || 0) + 1;
+  saveState();
+  showToast('☂️', `本月免費「連勝保護傘」已送達！`, `目前擁有 ${state.streakShields} 張 · 未達標自動守護連勝`);
+  return true;
+}
+
+function checkAutoStreakShield() {
+  ensureProfileV4(state);
+  if ((state.streakShields || 0) <= 0) return false;
+  const today = getTodayStr();
+  const yesterday = addDaysStr(today, -1);
+  const dayBefore = addDaysStr(today, -2);
+  const ySteps = Number(state.stepsByDate[yesterday] || 0);
+  const yMet = ySteps >= state.dailyGoal || state.protectedDates.includes(yesterday);
+  if (yMet) return false;
+  const dbSteps = Number(state.stepsByDate[dayBefore] || 0);
+  const hadActiveStreak = dbSteps >= state.dailyGoal || state.protectedDates.includes(dayBefore);
+  if (!hadActiveStreak) return false;
+
+  // Automatically protect yesterday so streak does not break!
+  // If user later backfills yesterday >= dailyGoal, shield is automatically refunded.
+  state.streakShields -= 1;
+  state.protectedDates.push(yesterday);
+  saveState();
+  showToast('☂️', `連勝保護傘發動！已守護 ${yesterday.slice(5)}`, '若稍後補登達標，保護傘會自動退還喔！');
+  return true;
+}
+
+function refundStreakShieldIfMet(dateStr) {
+  ensureProfileV4(state);
+  const idx = state.protectedDates.indexOf(dateStr);
+  if (idx !== -1 && Number(state.stepsByDate[dateStr] || 0) >= state.dailyGoal) {
+    state.protectedDates.splice(idx, 1);
+    state.streakShields = (state.streakShields || 0) + 1;
+    showToast('☂️', `${dateStr.slice(5)} 已補登達標，自動退還 1 張保護傘！`, `目前擁有 ${state.streakShields} 張`);
+    return true;
+  }
+  return false;
+}
+
+function buyStreakShield() {
+  ensureProfileV4(state);
+  if (state.coins < STREAK_SHIELD_PRICE) {
+    showToast('🌰', '橡果還不夠喔', `連勝保護傘需要 ${STREAK_SHIELD_PRICE} 🌰，還差 ${(STREAK_SHIELD_PRICE - state.coins).toLocaleString()} 顆`);
+    return;
+  }
+  state.coins -= STREAK_SHIELD_PRICE;
+  state.streakShields = (state.streakShields || 0) + 1;
+  playTone('coin');
+  celebrateConfetti(false);
+  showToast('☂️', '已購買 1 張連勝保護傘！', `目前擁有 ${state.streakShields} 張`);
+  saveState();
+  renderAll();
+}
+
+function renderShopShieldCard() {
+  const box = document.getElementById('shop-shield-card');
+  if (!box) return;
+  const count = state.streakShields || 0;
+  const canAfford = state.coins >= STREAK_SHIELD_PRICE;
+  box.innerHTML = `
+    <div class="bg-gradient-to-r from-[#EEF7FC] via-white to-[#FFF9EB] rounded-3xl p-4 shadow-card border-2 border-skySoft flex items-center justify-between gap-3 flex-wrap sm:flex-nowrap">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-12 h-12 rounded-2xl bg-skySoft/80 border border-[#B8DCF0] flex items-center justify-center text-2xl shrink-0">☂️</div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="text-sm font-black text-cocoa">連勝保護傘</span>
+            <span class="text-[10px] font-extrabold bg-skySoft text-[#316883] px-2 py-0.5 rounded-full">擁有 ${count} 張</span>
+          </div>
+          <p class="text-[11px] font-bold text-cocoaSoft mt-0.5 leading-snug">每月 1 日免費送 1 張；不小心中斷達標時自動發動守護火焰（補登達標即自動退還）。</p>
+        </div>
+      </div>
+      <button id="btn-buy-streak-shield" type="button" ${!canAfford ? 'disabled' : ''} class="shrink-0 w-full sm:w-auto px-4 py-2 rounded-2xl text-xs font-black transition ${
+        canAfford ? 'press-btn-gold bg-gold text-cocoa shadow-btnGold hover:brightness-95' : 'bg-creamDark text-cocoaSoft/60 cursor-not-allowed'
+      }">
+        🌰 ${STREAK_SHIELD_PRICE} 購買
+      </button>
+    </div>`;
+  const btn = document.getElementById('btn-buy-streak-shield');
+  if (btn) btn.addEventListener('click', buyStreakShield);
+}
+
+// -------------------------------------------------------------------------
+// 3. DAILY 3 MINI-QUESTS & TREASURE CHEST (1% 8,800 JACKPOT「天選之狗」)
+// -------------------------------------------------------------------------
+function seededHash(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0);
+}
+
+function getDailyQuestsForDate(dateStr = getTodayStr(), profileId = rootStore.activeProfileId) {
+  const easyPool = DAILY_QUEST_POOL.filter(q => q.tier === 'easy');
+  const medPool = DAILY_QUEST_POOL.filter(q => q.tier === 'medium');
+  const goalPool = DAILY_QUEST_POOL.filter(q => q.tier === 'goal');
+  const seedBase = `${dateStr}_${profileId}`;
+  const pick = (arr, salt) => arr[seededHash(`${seedBase}_${salt}`) % arr.length];
+  const picks = [];
+  if (easyPool.length) picks.push(pick(easyPool, 'e'));
+  if (medPool.length) picks.push(pick(medPool, 'm'));
+  if (goalPool.length) picks.push(pick(goalPool, 'g'));
+  return picks;
+}
+
+function getDailyQuestMetricValue(metric) {
+  const today = getTodayStr();
+  const todaySteps = Number((state.stepsByDate && state.stepsByDate[today]) || 0);
+  if (metric === 'todaySteps') return todaySteps;
+  if (metric === 'todayCheersSent') return typeof getCheerSendCountToday === 'function' ? getCheerSendCountToday() : 0;
+  if (metric === 'todayPets') return state.petDate === today ? (state.petCountToday || 0) : 0;
+  if (metric === 'todayGoalHit') return todaySteps >= state.dailyGoal ? 1 : 0;
+  return 0;
+}
+
+function rollDailyChestReward(randVal = Math.random()) {
+  let acc = 0;
+  for (const tier of DAILY_CHEST_REWARDS) {
+    acc += tier.prob;
+    if (randVal < acc) return tier;
+  }
+  return DAILY_CHEST_REWARDS[DAILY_CHEST_REWARDS.length - 1];
+}
+
+function renderDailyQuests() {
+  const box = document.getElementById('daily-quests-list');
+  if (!box) return;
+  const today = getTodayStr();
+  const quests = getDailyQuestsForDate(today, rootStore.activeProfileId);
+  const claimedIds = (state.dailyQuestsClaimed && state.dailyQuestsClaimed[today]) || [];
+  const badgeEl = document.getElementById('daily-quests-badge');
+  if (badgeEl) {
+    badgeEl.textContent = claimedIds.length >= quests.length
+      ? '今日全部完成 ✅'
+      : `已完成 ${claimedIds.length}/${quests.length}`;
+  }
+
+  box.innerHTML = quests.map(q => {
+    const cur = getDailyQuestMetricValue(q.metric);
+    const done = cur >= q.target;
+    const claimed = claimedIds.includes(q.id);
+    const pct = Math.min(100, Math.round((cur / Math.max(1, q.target)) * 100));
+    const progTxt = q.metric === 'todayGoalHit'
+      ? (done ? '已達標' : '尚未達標')
+      : `${Math.min(cur, q.target).toLocaleString()} / ${q.target.toLocaleString()}`;
+    return `
+      <div class="rounded-2xl p-3 border-2 flex items-center justify-between gap-3 transition ${
+        claimed
+          ? 'bg-sageLight/45 border-sage/40'
+          : (done ? 'bg-goldLight/80 border-gold shadow-sm' : 'bg-cream/80 border-[#EFE3D3]')
+      }">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          <div class="w-9 h-9 rounded-xl bg-white border border-[#E8D8C6] flex items-center justify-center text-lg shrink-0">${q.icon}</div>
+          <div class="min-w-0 flex-1">
+            <div class="text-xs font-black text-cocoa truncate">${q.title}</div>
+            <div class="text-[10px] font-bold text-cocoaSoft truncate">${q.desc}</div>
+            <div class="flex items-center gap-2 mt-1">
+              <div class="flex-1 h-1.5 bg-creamDark rounded-full overflow-hidden">
+                <div class="h-full ${done ? 'bg-gold' : 'bg-sage'} transition-all duration-500" style="width:${pct}%"></div>
+              </div>
+              <span class="text-[10px] font-extrabold text-cocoaSoft shrink-0">${progTxt}</span>
+            </div>
+          </div>
+        </div>
+        <div class="shrink-0">
+          ${claimed
+            ? `<span class="text-[11px] font-extrabold text-sageDark bg-white px-2.5 py-1.5 rounded-xl border border-sage/30">✅ 已開箱</span>`
+            : (done
+                ? `<button type="button" data-claim-quest="${q.id}" class="press-btn-gold bg-gold hover:brightness-95 text-cocoa font-black text-xs px-3 py-2 rounded-xl shadow-btnGold transition">🎁 開寶箱</button>`
+                : `<span class="text-[10px] font-extrabold text-cocoaSoft bg-white/80 px-2.5 py-1.5 rounded-xl border border-[#EAE0D2]">進行中</span>`
+              )
+          }
+        </div>
+      </div>`;
+  }).join('');
+
+  box.querySelectorAll('[data-claim-quest]').forEach(btn => {
+    btn.addEventListener('click', () => claimDailyQuestChest(btn.dataset.claimQuest));
+  });
+}
+
+function claimDailyQuestChest(questId, forcedRoll = null) {
+  ensureProfileV4(state);
+  const today = getTodayStr();
+  const quests = getDailyQuestsForDate(today, rootStore.activeProfileId);
+  const quest = quests.find(q => q.id === questId);
+  if (!quest) return;
+  if (!state.dailyQuestsClaimed[today]) state.dailyQuestsClaimed[today] = [];
+  if (state.dailyQuestsClaimed[today].includes(questId)) return;
+  if (getDailyQuestMetricValue(quest.metric) < quest.target) return;
+
+  state.dailyQuestsClaimed[today].push(questId);
+  state.dailyQuestsCompleted = (state.dailyQuestsCompleted || 0) + 1;
+
+  // Prune old dailyQuestsClaimed keys (> 14 days) to keep localStorage lean
+  const keys = Object.keys(state.dailyQuestsClaimed).sort();
+  if (keys.length > 14) {
+    keys.slice(0, keys.length - 14).forEach(k => delete state.dailyQuestsClaimed[k]);
+  }
+
+  const roll = forcedRoll !== null ? forcedRoll : Math.random();
+  const rewardTier = rollDailyChestReward(roll);
+  state.coins += rewardTier.coins;
+
+  if (rewardTier.tier === 'jackpot') {
+    state.jackpotWins = (state.jackpotWins || 0) + 1;
+    const badgeId = 'badge_chosen_dog';
+    if (!state.ownedBadges.includes(badgeId)) {
+      state.ownedBadges.push(badgeId);
+    }
+    checkNewAchievements();
+    saveState();
+    renderAll();
+    enqueueCelebrationModal({
+      pill: '🌟 1% 傳說奇蹟降臨 🌟',
+      title: '👑 天選之狗誕生！！',
+      subtitle: `${state.name} 抽中了 1% 傳說寶箱大獎！`,
+      imageSrc: BADGE_IMGS[badgeId],
+      itemTitle: `🎉 獲得 +${rewardTier.coins.toLocaleString()} 🌰 ＆「天選之狗・奇蹟徽章」`,
+      desc: '萬中選一的超級幸運兒！8,800 顆橡果已入袋，並永久解鎖「天選之狗」限定徽章與專屬成就（記得去成就館再領 +1,000 🌰）！',
+      claimLabel: '👑 太神啦！開心收下 8,800 🌰',
+      showBadgeCabinetBtn: true,
+      sound: 'fanfare',
+      confetti: true,
+      extraConfetti: true
+    });
+    return rewardTier;
+  }
+
+  if (rewardTier.tier === 'super' || rewardTier.tier === 'great') {
+    playTone('ach');
+    celebrateConfetti(true);
+  } else {
+    playTone('coin');
+    celebrateConfetti(false);
+  }
+  showToast(rewardTier.icon, `${rewardTier.label}！+${rewardTier.coins.toLocaleString()} 🌰`, `完成「${quest.title}」獲得寶箱獎勵`);
+  checkNewAchievements();
+  saveState();
+  renderAll();
+  return rewardTier;
+}
+
+// -------------------------------------------------------------------------
+// 4. TIERED DOG INTIMACY SYSTEM & HONOR DOG BADGES
+// -------------------------------------------------------------------------
+function getDogIntimacyTarget(skinId) {
+  if (typeof DOG_INTIMACY_OVERRIDES !== 'undefined' && DOG_INTIMACY_OVERRIDES[skinId]) {
+    return DOG_INTIMACY_OVERRIDES[skinId];
+  }
+  const item = SHOP_ITEMS.find(i => i.id === skinId);
+  const badge = (item && item.badge) || 'free';
+  return (DOG_INTIMACY_TIERS && DOG_INTIMACY_TIERS[badge]) || 20000;
+}
+
+function getDogIntimacyInfo(skinId, prof = state) {
+  const target = getDogIntimacyTarget(skinId);
+  const steps = Number((prof.dogSteps && prof.dogSteps[skinId]) || 0);
+  const pct = Math.min(100, Math.round((steps / target) * 100));
+  const maxed = steps >= target || (Array.isArray(prof.maxedDogs) && prof.maxedDogs.includes(skinId));
+  let level = 1;
+  if (maxed) level = 5;
+  else if (pct >= 75) level = 4;
+  else if (pct >= 50) level = 3;
+  else if (pct >= 25) level = 2;
+  return { steps, target, pct, maxed, level };
+}
+
+function addDogIntimacySteps(skinId, deltaSteps) {
+  if (!skinId || deltaSteps <= 0) return false;
+  ensureProfileV4(state);
+  const prevSteps = Number(state.dogSteps[skinId] || 0);
+  const target = getDogIntimacyTarget(skinId);
+  const nextSteps = prevSteps + deltaSteps;
+  state.dogSteps[skinId] = nextSteps;
+
+  if (nextSteps >= target && !state.maxedDogs.includes(skinId)) {
+    state.maxedDogs.push(skinId);
+    const dogItem = SHOP_ITEMS.find(i => i.id === skinId);
+    const dogName = dogItem ? dogItem.name : skinId;
+    const honorBadgeId = HONOR_DOG_BADGE_MAP && HONOR_DOG_BADGE_MAP[skinId];
+    if (honorBadgeId) {
+      if (!state.ownedBadges.includes(honorBadgeId)) {
+        state.ownedBadges.push(honorBadgeId);
+      }
+      const badgeObj = BADGE_ITEMS.find(b => b.id === honorBadgeId);
+      enqueueCelebrationModal({
+        pill: '💖 榮譽小寶貝・親密度 MAX 💖',
+        title: `✨ ${dogName} 成為永遠的小寶貝！`,
+        subtitle: `累積陪伴走滿 ${target.toLocaleString()} 步！`,
+        imageSrc: BADGE_IMGS[honorBadgeId],
+        itemTitle: `🏅 解鎖專屬徽章「${badgeObj ? badgeObj.name : dogName}」`,
+        desc: `謝謝你一路牽著 ${dogName} 走過 ${target.toLocaleString()} 步！已解鎖專屬榮譽紀念徽章與成就（記得到成就館領取 +1,500 🌰 獎勵）！`,
+        claimLabel: '💖 開心收下專屬徽章',
+        showBadgeCabinetBtn: true,
+        sound: 'fanfare',
+        confetti: true,
+        extraConfetti: true
+      });
+    } else {
+      playTone('ach');
+      celebrateConfetti(true);
+      showToast('💖', `與「${dogName}」親密度達 MAX！`, `累積陪伴 ${target.toLocaleString()} 步 · 成為最佳散步摯友！`);
+    }
+    return true;
+  }
+  return false;
+}
+
+function renderHomeIntimacyBar() {
+  const box = document.getElementById('home-intimacy-bar');
+  if (!box) return;
+  const skinId = getActiveSkinId();
+  const dogItem = SHOP_ITEMS.find(i => i.id === skinId);
+  const info = getDogIntimacyInfo(skinId);
+  const hearts = info.maxed ? '💖💖💖💖💖' : ('💖'.repeat(info.level) + '🤍'.repeat(5 - info.level));
+  box.innerHTML = `
+    <div class="px-4 sm:px-5 pb-3 pt-1 bg-white border-t border-[#F4EAE0] flex items-center justify-between gap-3">
+      <div class="min-w-0 flex-1 space-y-1">
+        <div class="flex items-center justify-between gap-2 text-[11px] font-extrabold">
+          <span class="text-cocoa truncate">${hearts} ${dogItem ? dogItem.breed : '小狗'}親密度 ${info.maxed ? '<span class="text-berry">MAX</span>' : `Lv.${info.level}`}</span>
+          <span class="text-cocoaSoft shrink-0">${info.maxed ? `已滿級 (${info.steps.toLocaleString()} 步)` : `${info.steps.toLocaleString()} / ${info.target.toLocaleString()} 步`}</span>
+        </div>
+        <div class="h-2 bg-creamDark rounded-full overflow-hidden">
+          <div class="h-full ${info.maxed ? 'bg-gradient-to-r from-peach via-berry to-gold' : 'bg-gradient-to-r from-peach to-berry'} transition-all duration-500" style="width:${info.pct}%"></div>
+        </div>
+      </div>
+    </div>`;
+}
+
+// -------------------------------------------------------------------------
+// 5. MONTHLY WALK RECAP CARD & STORY PNG EXPORT
+// -------------------------------------------------------------------------
+function getTaiwanDistanceComparison(km) {
+  if (km >= 1000) return `相當於徒步環台灣 ${(km / 1000).toFixed(1)} 圈 🇹🇼`;
+  if (km >= 350) return '相當於從台北 101 一路走到高雄 85 大樓 🚄';
+  if (km >= 240) return '相當於從台北走到嘉義阿里山腳下 ⛰️';
+  if (km >= 165) return '相當於從台北走到台中逢甲夜市 🧋';
+  if (km >= 75) return '相當於從台北走到新竹吹海風 💨';
+  if (km >= 35) return '相當於從台北走到桃園中壢散步 🌳';
+  if (km >= 10) return '相當於繞大安森林公園跑了快 5 圈 🌿';
+  return '正從小狗窩踏出本月的第一段散步旅程 🐾';
+}
+
+function getMonthlyTitle(totalSteps) {
+  if (totalSteps >= 350000) return '👑 傳奇萬步王者';
+  if (totalSteps >= 250000) return '🏆 黃金環島健走王';
+  if (totalSteps >= 180000) return '🌟 元氣散步達人';
+  if (totalSteps >= 100000) return '🌿 草地探險家';
+  if (totalSteps >= 40000) return '🐾 快樂散步夥伴';
+  return '🌱 散步萌新出發中';
+}
+
+function getMonthlyRecapStats(monthKey) {
+  const [y, m] = monthKey.split('-').map(Number);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  let totalSteps = 0, activeDays = 0, goalDays = 0, bestSteps = 0, bestDate = '';
+  for (let d = 1; d <= daysInMonth; d++) {
+    const key = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const v = Number((state.stepsByDate && state.stepsByDate[key]) || 0);
+    if (v > 0) {
+      totalSteps += v;
+      activeDays++;
+      if (v >= state.dailyGoal) goalDays++;
+      if (v > bestSteps) { bestSteps = v; bestDate = key; }
+    }
+  }
+  const km = totalSteps * STEP_TO_KM;
+  const kcal = Math.round(totalSteps * STEP_TO_KCAL);
+  const bobaCups = (kcal / 500).toFixed(1);
+  const avgSteps = activeDays > 0 ? Math.round(totalSteps / activeDays) : 0;
+  return {
+    monthKey, year: y, month: m, daysInMonth,
+    totalSteps, activeDays, goalDays, bestSteps, bestDate,
+    km, kcal, bobaCups, avgSteps,
+    comparison: getTaiwanDistanceComparison(km),
+    title: getMonthlyTitle(totalSteps)
+  };
+}
+
+function shiftRecapMonth(delta) {
+  if (!recapMonthKey) recapMonthKey = getTodayStr().slice(0, 7);
+  const [y, m] = recapMonthKey.split('-').map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  const curMonth = getTodayStr().slice(0, 7);
+  const nextKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  if (nextKey > curMonth) return;
+  recapMonthKey = nextKey;
+  renderMonthlyRecap();
+}
+
+function renderMonthlyRecap() {
+  const box = document.getElementById('monthly-recap-card');
+  if (!box) return;
+  const curMonth = getTodayStr().slice(0, 7);
+  if (!recapMonthKey) recapMonthKey = curMonth;
+  const st = getMonthlyRecapStats(recapMonthKey);
+  const isCurrentMonth = recapMonthKey >= curMonth;
+
+  box.innerHTML = `
+    <div class="bg-gradient-to-br from-[#FFF9EB] via-white to-[#FDECE5]/50 rounded-3xl p-4 sm:p-5 shadow-card border-2 border-gold/50 space-y-3">
+      <div class="flex items-center justify-between gap-2 flex-wrap">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-cocoa">🗓️ 每月散步回顧小卡</h3>
+          <p class="text-[11px] font-bold text-cocoaSoft mt-0.5">${st.title}</p>
+        </div>
+        <div class="flex items-center gap-1.5 bg-white border border-[#E6D7C3] rounded-full px-2 py-1">
+          <button id="btn-recap-prev" type="button" class="w-6 h-6 rounded-full hover:bg-creamDark text-xs font-black text-cocoa">◀</button>
+          <span class="text-xs font-black text-cocoa px-1">${st.year} 年 ${st.month} 月</span>
+          <button id="btn-recap-next" type="button" ${isCurrentMonth ? 'disabled' : ''} class="w-6 h-6 rounded-full text-xs font-black ${isCurrentMonth ? 'text-cocoaSoft/30 cursor-not-allowed' : 'hover:bg-creamDark text-cocoa'}">▶</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+        <div class="bg-white/90 rounded-2xl p-2.5 border border-[#EFE3D3]">
+          <div class="text-[10px] font-bold text-cocoaSoft">本月總步數</div>
+          <div class="text-sm sm:text-base font-black text-cocoa mt-0.5">${st.totalSteps.toLocaleString()}</div>
+        </div>
+        <div class="bg-white/90 rounded-2xl p-2.5 border border-[#EFE3D3]">
+          <div class="text-[10px] font-bold text-cocoaSoft">累積距離</div>
+          <div class="text-sm sm:text-base font-black text-sageDark mt-0.5">${st.km.toFixed(1)} km</div>
+        </div>
+        <div class="bg-white/90 rounded-2xl p-2.5 border border-[#EFE3D3]">
+          <div class="text-[10px] font-bold text-cocoaSoft">達標天數</div>
+          <div class="text-sm sm:text-base font-black text-berry mt-0.5">${st.goalDays} / ${st.daysInMonth} 天</div>
+        </div>
+        <div class="bg-white/90 rounded-2xl p-2.5 border border-[#EFE3D3]">
+          <div class="text-[10px] font-bold text-cocoaSoft">消耗熱量</div>
+          <div class="text-sm sm:text-base font-black text-[#9E6E0C] mt-0.5">🧋 ${st.bobaCups} 杯</div>
+        </div>
+      </div>
+
+      <div class="bg-cream/90 rounded-2xl p-3 border border-[#EFE3D3] space-y-1 text-xs font-bold text-cocoa">
+        <div>📍 ${st.comparison}</div>
+        <div class="text-[11px] text-cocoaSoft">
+          ${st.bestSteps > 0 ? `🔥 本月最猛單日：<strong>${st.bestDate.slice(5)}</strong>（<strong>${st.bestSteps.toLocaleString()}</strong> 步）· 日均 ${st.avgSteps.toLocaleString()} 步` : '這個月還沒有散步紀錄喔～切換上個月看看，或今天出發走第一段！'}
+        </div>
+      </div>
+
+      <button id="btn-export-recap-png" type="button" class="w-full press-btn bg-sageDark hover:brightness-95 text-white font-black text-xs sm:text-sm py-2.5 rounded-2xl shadow-btn transition">
+        📸 存成回顧圖卡（下載 PNG 留念）
+      </button>
+    </div>`;
+
+  const prevBtn = document.getElementById('btn-recap-prev');
+  if (prevBtn) prevBtn.addEventListener('click', () => shiftRecapMonth(-1));
+  const nextBtn = document.getElementById('btn-recap-next');
+  if (nextBtn) nextBtn.addEventListener('click', () => shiftRecapMonth(1));
+  const expBtn = document.getElementById('btn-export-recap-png');
+  if (expBtn) expBtn.addEventListener('click', exportMonthlyRecapPNG);
+}
+
+function exportMonthlyRecapPNG() {
+  try {
+    const st = getMonthlyRecapStats(recapMonthKey || getTodayStr().slice(0, 7));
+    const canvas = document.createElement('canvas');
+    canvas.width = 720;
+    canvas.height = 1040;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) { showToast('⚠️', '裝置不支援繪製圖卡'); return; }
+
+    // Warm cream gradient background
+    const bg = ctx.createLinearGradient(0, 0, 720, 1040);
+    bg.addColorStop(0, '#FFF9F0');
+    bg.addColorStop(0.55, '#FFF5E4');
+    bg.addColorStop(1, '#FDECE5');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, 720, 1040);
+
+    // Outer cozy frame
+    ctx.strokeStyle = '#F2C14E';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(28, 28, 664, 984);
+
+    // Header
+    ctx.fillStyle = '#4A3B32';
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 38px "Noto Sans TC", sans-serif';
+    ctx.fillText('🐾 步步小狗村・月度散步戰報', 360, 110);
+
+    ctx.fillStyle = '#7D6A5D';
+    ctx.font = 'bold 26px "Noto Sans TC", sans-serif';
+    ctx.fillText(`${state.name} · ${st.year} 年 ${st.month} 月`, 360, 162);
+
+    ctx.fillStyle = '#9E6E0C';
+    ctx.font = 'bold 30px "Noto Sans TC", sans-serif';
+    ctx.fillText(st.title, 360, 218);
+
+    // Big total steps box
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(68, 258, 584, 175);
+    ctx.strokeStyle = '#EDE1D1';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(68, 258, 584, 175);
+
+    ctx.fillStyle = '#7D6A5D';
+    ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
+    ctx.fillText('本月總步數', 360, 308);
+
+    ctx.fillStyle = '#578055';
+    ctx.font = '900 68px "Nunito", "Noto Sans TC", sans-serif';
+    ctx.fillText(`${st.totalSteps.toLocaleString()} 步`, 360, 392);
+
+    // 4 Stat boxes
+    const stats = [
+      { label: '累積距離', val: `${st.km.toFixed(1)} km`, x: 68, y: 465 },
+      { label: '達標天數', val: `${st.goalDays} / ${st.daysInMonth} 天`, x: 376, y: 465 },
+      { label: '消耗珍奶', val: `🧋 ${st.bobaCups} 杯`, x: 68, y: 615 },
+      { label: '單日最佳', val: st.bestSteps > 0 ? `${st.bestSteps.toLocaleString()} 步` : '—', x: 376, y: 615 }
+    ];
+    for (const s of stats) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(s.x, s.y, 276, 125);
+      ctx.strokeStyle = '#EDE1D1';
+      ctx.strokeRect(s.x, s.y, 276, 125);
+      ctx.fillStyle = '#7D6A5D';
+      ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+      ctx.fillText(s.label, s.x + 138, s.y + 46);
+      ctx.fillStyle = '#4A3B32';
+      ctx.font = '900 32px "Nunito", "Noto Sans TC", sans-serif';
+      ctx.fillText(s.val, s.x + 138, s.y + 96);
+    }
+
+    // Comparison banner
+    ctx.fillStyle = '#FFF5D6';
+    ctx.fillRect(68, 775, 584, 115);
+    ctx.strokeStyle = '#F2C14E';
+    ctx.strokeRect(68, 775, 584, 115);
+    ctx.fillStyle = '#4A3B32';
+    ctx.font = 'bold 24px "Noto Sans TC", sans-serif';
+    ctx.fillText(st.comparison, 360, 828);
+    ctx.fillStyle = '#7D6A5D';
+    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.fillText(`累計消耗 ${st.kcal.toLocaleString()} kcal · 有紀錄日均 ${st.avgSteps.toLocaleString()} 步`, 360, 868);
+
+    // Footer
+    ctx.fillStyle = '#7D6A5D';
+    ctx.font = 'bold 20px "Noto Sans TC", sans-serif';
+    ctx.fillText(`步步小狗村 ${APP_VERSION} · 一步一腳印陪伴散步`, 360, 962);
+
+    const url = canvas.toDataURL('image/png');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `puppy_walk_recap_${state.name}_${st.monthKey}.png`;
+    a.click();
+    playTone('coin');
+    showToast('📸', '已下載本月散步回顧圖卡！', `${st.year} 年 ${st.month} 月戰報`);
+  } catch (e) {
+    showToast('⚠️', '產生回顧圖卡失敗', String(e.message || e));
+  }
+}

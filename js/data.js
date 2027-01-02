@@ -1,4 +1,4 @@
-const APP_VERSION = 'V2.47';
+const APP_VERSION = 'V2.50';
 const ROOT_STORE_KEY = 'puppy_step_village_v3';
 const STEP_TO_KM = 0.00072;
 const STEP_TO_KCAL = 0.036;
@@ -76,6 +76,9 @@ const BASE_KINGDOM_MAX = ALL_STOPS[ALL_STOPS.length - 1].steps; // 1,500,000
 
 const BADGE_ITEMS = [
   { id: 'badge_2027_taipei101', name: '2027 新年限定紀念徽章', price: 0, exclusive: true, tag: '2027 登入限定', tagCls: 'bg-goldLight text-[#9E5B08] border border-gold/70', desc: '以台北 101 璀璨跨年煙火為背景、中央鑲嵌金色 2027 的精雕紀念徽章，專屬頒發給在 2027 年度登入步步小狗村的散步旅人！' },
+  { id: 'badge_chosen_dog', name: '天選之狗・奇蹟徽章', price: 0, exclusive: true, tag: '1% 奇蹟限定', tagCls: 'bg-royalLight text-royal border border-royal/40', desc: '戴上王者金冠與星空披風、迎來黃金橡果雨的傳說奇蹟徽章，唯有在每日小任務寶箱抽中 1%（8,800 🌰）大獎的天選之狗才能擁有！' },
+  { id: 'badge_intimacy_ahq', name: '阿Q・永遠的小寶貝', price: 0, exclusive: true, tag: '榮譽滿級限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '陪伴榮譽小寶貝「貴賓阿Q」散步達 300,000 步滿級親密度解鎖！調皮吐舌的小阿Q永遠是你最貼心的散步夥伴。' },
+  { id: 'badge_intimacy_yoyo', name: 'Yoyo・永遠的小寶貝', price: 0, exclusive: true, tag: '榮譽滿級限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '陪伴榮譽小寶貝「柴犬Yoyo」散步達 300,000 步滿級親密度解鎖！戴著荷葉花朵領圈溫柔微笑的Yoyo永遠陪你同行。' },
   { id: 'badge_ahq_yoyo', name: '阿Q＆Yoyo 牽手紀念章', price: 6800, tag: '情侶限定', tagCls: 'bg-peachLight text-berry border border-peach/60', desc: '刻著貴賓阿Q與柴犬Yoyo並肩微笑的愛心琺瑯章，紀念兩個人與毛孩一起走過的每一段溫柔日子。' },
   { id: 'badge_sakura', name: '春日櫻花鳥居徽章', price: 5600, tag: '風景收藏', tagCls: 'bg-[#FDECEF] text-[#B84A6A]', desc: '微風吹落粉紅花瓣，戴著紅圍巾的小狗走過木造鳥居，把春天散步最柔軟的風景別在收藏櫃裡。' },
   { id: 'badge_camping', name: '星空帳篷露營布章', price: 5800, tag: '刺繡款', tagCls: 'bg-royalLight text-royal', desc: '精緻刺繡邊框的夜空小帳篷，陪著睡著的小狗在星星與營燈下做個甜美的散步夢。' },
@@ -173,6 +176,51 @@ const CHEER_DAILY_SEND_CAP = 3;
 const CHEER_SEND_REWARD_ACORNS = 10;
 const CHEER_DAILY_REWARD_CAP = 3;
 const CHEER_REWARD_ACORNS = 10;
+
+// V2.50: Streak Shield & Weekend 2x Bonus
+const STREAK_SHIELD_PRICE = 250;
+const WEEKEND_COIN_MULTIPLIER = 2;
+
+// V2.50: Daily Mini-Quests Pool (自由增減或修改這裡即可調整每日任務！)
+// tier: 'easy' | 'medium' | 'goal'（每天會從三個級距各抽 1 個，共 3 個小任務）
+const DAILY_QUEST_POOL = [
+  { id: 'dq_steps_2000', tier: 'easy', icon: '🐾', title: '輕鬆暖身走一走', desc: '今日步數達到 2,000 步', metric: 'todaySteps', target: 2000 },
+  { id: 'dq_cheer_1', tier: 'easy', icon: '💌', title: '給夥伴一個愛的打氣', desc: '今日在互動頁送出 1 次汪汪打氣', metric: 'todayCheersSent', target: 1 },
+  { id: 'dq_pet_3', tier: 'easy', icon: '🤍', title: '摸摸小狗撒嬌時間', desc: '今日在首頁摸摸小狗 3 次', metric: 'todayPets', target: 3 },
+  { id: 'dq_steps_5000', tier: 'medium', icon: '🌿', title: '半日散步元氣滿分', desc: '今日步數達到 5,000 步', metric: 'todaySteps', target: 5000 },
+  { id: 'dq_steps_6500', tier: 'medium', icon: '🌻', title: '陽光午後健走趣', desc: '今日步數達到 6,500 步', metric: 'todaySteps', target: 6500 },
+  { id: 'dq_cheer_3', tier: 'medium', icon: '📣', title: '今日專屬啦啦隊長', desc: '今日送滿 3 次汪汪打氣', metric: 'todayCheersSent', target: 3 },
+  { id: 'dq_goal_hit', tier: 'goal', icon: '🎯', title: '達成個人每日目標', desc: '今日完成設定的每日步數目標', metric: 'todayGoalHit', target: 1 },
+  { id: 'dq_steps_8000', tier: 'goal', icon: '⭐', title: '健康八千步達陣', desc: '今日步數達到 8,000 步', metric: 'todaySteps', target: 8000 },
+  { id: 'dq_steps_10000', tier: 'goal', icon: '🔥', title: '萬步小英雄挑戰', desc: '今日步數達到 10,000 步', metric: 'todaySteps', target: 10000 }
+];
+
+// V2.50: Daily Quest Treasure Chest Rewards (Total prob = 1.00; 1% Jackpot = 8,800 acorns + 天選之狗)
+const DAILY_CHEST_REWARDS = [
+  { tier: 'jackpot', prob: 0.01, coins: 8800, icon: '👑', label: '1% 傳說大獎・天選之狗' },
+  { tier: 'super',   prob: 0.04, coins: 888,  icon: '💎', label: '超級幸運大寶箱' },
+  { tier: 'great',   prob: 0.10, coins: 300,  icon: '🌟', label: '閃亮亮大寶箱' },
+  { tier: 'good',    prob: 0.25, coins: 150,  icon: '✨', label: '豐盛橡果袋' },
+  { tier: 'normal',  prob: 0.60, coins: 80,   icon: '🌰', label: '散步小寶箱' }
+];
+
+// V2.50: Tiered Dog Intimacy Targets (按稀有度等級區分，未來若要客製特定狗狗可直接寫在 DOG_INTIMACY_OVERRIDES)
+const DOG_INTIMACY_TIERS = {
+  free:    20000,  // 🍓 我行我素（最普通，最容易滿級）
+  soft:    35000,  // ☁️ 迷糊軟糖
+  curious: 50000,  // 🍊 好奇寶寶
+  good:    75000,  // 🎀 乖寶寶
+  model:   100000, // 🌟 模範生
+  monitor: 150000, // 👑 小小班長
+  honor:   300000  // 💖 榮譽小寶貝（阿Q / Yoyo，最珍貴、需要最多陪伴）
+};
+const DOG_INTIMACY_OVERRIDES = {
+  // 範例：ah_q: 300000
+};
+const HONOR_DOG_BADGE_MAP = {
+  ah_q: 'badge_intimacy_ahq',
+  yoyo: 'badge_intimacy_yoyo'
+};
 const CHEER_STICKERS = [
   { type: 'frisbee', emoji: '🥏', label: '丟飛盤', msg: '丟了一個超遠飛盤給你，快來追～' },
   { type: 'pat', emoji: '🤍', label: '摸摸頭', msg: '隔空給你一個軟綿綿的摸摸頭！' },
@@ -435,7 +483,23 @@ const ACHIEVEMENTS = [
   { id: 'c_coop1', cat: 'fun', rarity: 'epic', icon: '🤝', title: '並肩散步大成功', desc: '完成並領取 1 次雙人合作週目標', target: 1, reward: 250, metric: 'coopClaimCount' },
   { id: 'c_coop4', cat: 'fun', rarity: 'legend', icon: '💞', title: '一個月的雙人約定', desc: '累計領取 4 次雙人合作週目標獎勵', target: 4, reward: 750, metric: 'coopClaimCount' },
   { id: 'wt_1', cat: 'total', rarity: 'legend', icon: '📮', title: '第一張環球明信片', desc: '走完任一環遊世界長征區並解鎖明信片', target: 1, reward: 600, metric: 'wtPostcardCount' },
-  { id: 'wt_4', cat: 'total', rarity: 'mythic', icon: '✈️', title: '環遊世界一圈達成', desc: '解鎖全部 4 張環遊世界水彩明信片', target: 4, reward: 2000, metric: 'wtPostcardCount' }
+  { id: 'wt_4', cat: 'total', rarity: 'mythic', icon: '✈️', title: '環遊世界一圈達成', desc: '解鎖全部 4 張環遊世界水彩明信片', target: 4, reward: 2000, metric: 'wtPostcardCount' },
+  // V2.50: Daily Mini-Quests & 1% Jackpot Achievements
+  { id: 'dq_jackpot', cat: 'fun', rarity: 'mythic', icon: '👑', title: '天選之狗', desc: '開啟每日小任務寶箱抽中 1% 傳說大獎（8,800 🌰）並解鎖專屬徽章', target: 1, reward: 1000, metric: 'jackpotWins' },
+  { id: 'dq_5', cat: 'fun', rarity: 'common', icon: '🎁', title: '小任務新手探員', desc: '累計完成並開啟 5 個每日小任務寶箱', target: 5, reward: 120, metric: 'dailyQuestsCompleted' },
+  { id: 'dq_15', cat: 'fun', rarity: 'rare', icon: '🎲', title: '每日尋寶小專家', desc: '累計完成並開啟 15 個每日小任務寶箱', target: 15, reward: 250, metric: 'dailyQuestsCompleted' },
+  { id: 'dq_30', cat: 'fun', rarity: 'epic', icon: '🧰', title: '一個月的寶箱達人', desc: '累計完成並開啟 30 個每日小任務寶箱', target: 30, reward: 450, metric: 'dailyQuestsCompleted' },
+  { id: 'dq_60', cat: 'fun', rarity: 'epic', icon: '🌟', title: '超級任務收割機', desc: '累計完成並開啟 60 個每日小任務寶箱', target: 60, reward: 800, metric: 'dailyQuestsCompleted' },
+  { id: 'dq_100', cat: 'fun', rarity: 'legend', icon: '💎', title: '百箱傳奇獵人', desc: '累計完成並開啟 100 個每日小任務寶箱', target: 100, reward: 1500, metric: 'dailyQuestsCompleted' },
+  { id: 'dq_200', cat: 'fun', rarity: 'mythic', icon: '🏆', title: '小狗村任務大滿貫', desc: '累計完成並開啟 200 個每日小任務寶箱', target: 200, reward: 2500, metric: 'dailyQuestsCompleted' },
+  // V2.50: Dog Intimacy Milestones & Honor Dog Exclusive Achievements
+  { id: 'int_1', cat: 'fun', rarity: 'rare', icon: '💕', title: '第一位毛孩靈魂伴侶', desc: '與 1 隻狗狗培養親密度達到滿級 MAX', target: 1, reward: 200, metric: 'maxedDogCount' },
+  { id: 'int_3', cat: 'fun', rarity: 'epic', icon: '💞', title: '狗狗人氣王', desc: '與 3 隻狗狗培養親密度達到滿級 MAX', target: 3, reward: 450, metric: 'maxedDogCount' },
+  { id: 'int_5', cat: 'fun', rarity: 'epic', icon: '🐾', title: '毛孩好麻吉', desc: '與 5 隻狗狗培養親密度達到滿級 MAX', target: 5, reward: 700, metric: 'maxedDogCount' },
+  { id: 'int_10', cat: 'fun', rarity: 'legend', icon: '🌈', title: '汪星人萬人迷', desc: '與 10 隻狗狗培養親密度達到滿級 MAX', target: 10, reward: 1200, metric: 'maxedDogCount' },
+  { id: 'int_20', cat: 'fun', rarity: 'mythic', icon: '👑', title: '步步小狗村超級摯友', desc: '與 20 隻狗狗培養親密度達到滿級 MAX', target: 20, reward: 2500, metric: 'maxedDogCount' },
+  { id: 'honor_max_ahq', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：貴賓阿Q', desc: '陪伴榮譽小寶貝「貴賓阿Q」親密度達 MAX（300,000 步）解鎖專屬徽章', target: 1, reward: 1500, metric: 'honorMaxAhq' },
+  { id: 'honor_max_yoyo', cat: 'fun', rarity: 'mythic', icon: '💖', title: '榮譽摯友：柴犬Yoyo', desc: '陪伴榮譽小寶貝「柴犬Yoyo」親密度達 MAX（300,000 步）解鎖專屬徽章', target: 1, reward: 1500, metric: 'honorMaxYoyo' }
 ];
 
 const ACH_CATS = [
